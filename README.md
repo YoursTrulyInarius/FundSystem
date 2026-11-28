@@ -68,6 +68,13 @@ The project uses **Semantic Versioning** (`MAJOR.MINOR.PATCH`): major versions i
 
 ---
 
+## 📝 To Do Next
+
+- [ ] **Complete annual ABYIP details** – Capture and present the program year, approved annual budget, priority categories, and projects funded from those allocations.
+- [ ] **Revamp the public project views** – Redesign the public project listing and detail pages to make project information, budgets, progress, milestones, and recorded transactions easier to understand on desktop and mobile.
+
+---
+
 ## ✅ Non-Functional Requirements (9/9 Completed)
 
 ### 1. **Web-Based Platform Accessibility**
