@@ -6,6 +6,13 @@
 
 ---
 
+## 📝 To Do Next
+
+- [ ] **Complete annual ABYIP details** – Capture and present the program year, approved annual budget, priority categories, and projects funded from those allocations.
+- [ ] **Revamp the public project views** – Redesign the public project listing and detail pages to make project information, budgets, progress, milestones, and recorded transactions easier to understand on desktop and mobile.
+
+---
+
 ## 📖 Overview
 
 The **Web-Based SK Fund Monitoring and Transparency Management System** is a comprehensive, role-based digital platform designed to automate and digitalize the entire lifecycle of Sangguniang Kabataan (SK) fund management, compliance review, official recording, public disclosure, and community engagement across constituent barangays in the Municipality of Ramon Magsaysay, Zamboanga del Sur.
@@ -20,8 +27,16 @@ The project uses **Semantic Versioning** (`MAJOR.MINOR.PATCH`): major versions i
 
 | Version | Date | Release summary |
 | --- | --- | --- |
-| `2.3.0` | 2026-11-23 | Current release: expanded MAR and certification workflows, public certificate transparency, feedback controls, and a shared municipal design system. |
+| `2.4.0` | 2026-11-29 | Current release: enhanced project management and public project details, reporting and review workflows, and SK Council profile management. |
+| `2.3.0` | 2026-11-23 | Expanded MAR and certification workflows, public certificate transparency, feedback controls, and a shared municipal design system. |
 | `2.2.2` | 2026-11-19 | Database-driven barangay directory, per-barangay SK Council registration, responsive fixes, and dashboard filters. |
+
+### `2.4.0` — 2026-11-29
+
+- **Project management:** Improve project creation, editing, and detail views, with clearer project and transaction information.
+- **Reporting and review:** Refine MAR forms, consolidated reporting, and LYDO/SK Federation review workflows.
+- **Public transparency:** Improve public project detail views and barangay project information.
+- **SK Council profiles:** Add a profile-photo management page and display the SK Council photo on the public barangay page.
 
 ### `2.3.0` — 2026-11-23
 
@@ -65,13 +80,6 @@ The project uses **Semantic Versioning** (`MAJOR.MINOR.PATCH`): major versions i
 - **Citizen Feedback Management** – Allows signed-out public visitors to submit feedback (up to 300 characters) about SK-funded projects. SK Council members can filter feedback by date, browse 10 items per page, expand long messages, and see an unread-feedback indicator.
 - **Responsive Web Interface** – Supports phones, tablets, and desktop browsers with mobile navigation, internally scrollable tables, touch-friendly forms, and mobile-friendly dialogs.
 - **Logout** – Securely ends the active session of an authorized user.
-
----
-
-## 📝 To Do Next
-
-- [ ] **Complete annual ABYIP details** – Capture and present the program year, approved annual budget, priority categories, and projects funded from those allocations.
-- [ ] **Revamp the public project views** – Redesign the public project listing and detail pages to make project information, budgets, progress, milestones, and recorded transactions easier to understand on desktop and mobile.
 
 ---
 
