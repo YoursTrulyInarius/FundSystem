@@ -1,6 +1,8 @@
 <?php
 // includes/config.php
 
+date_default_timezone_set('Asia/Manila');
+
 define('DB_SERVER', 'localhost');
 define('DB_USERNAME', 'root');
 define('DB_PASSWORD', '');
@@ -13,6 +15,7 @@ try {
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     // Set default fetch mode to associative array
     $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    $pdo->exec("SET time_zone = '+08:00'");
 } catch(PDOException $e) {
     die("ERROR: Could not connect. " . $e->getMessage());
 }

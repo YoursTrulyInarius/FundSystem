@@ -5,6 +5,7 @@ require_once 'views/reports/mar_helpers.php';
 
 $database = new Database();
 $db = $database->connect();
+$projectStatusLabels = ['planned' => 'Plan', 'ongoing' => 'Ongoing', 'completed' => 'Complete'];
 
 $barangays = PublicController::getBarangayNames($db);
 $selected_barangay = isset($_GET['barangay']) && is_string($_GET['barangay']) ? trim($_GET['barangay']) : '';
@@ -25,7 +26,11 @@ $mars_stmt->execute($filter_params);
 $pending_mars = $mars_stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Fetch Pending Transactions with Barangay Names & Project Titles
-$tx_query = "SELECT t.*, p.title as project_title, u.barangay_name 
+$tx_query = "SELECT t.*, p.title as project_title, p.abyip_code AS project_reference_code,
+                    p.budget AS project_budget, p.budget_category AS project_budget_category,
+                    p.status AS project_status, p.start_date AS project_start_date,
+                    p.finish_date AS project_finish_date, p.contractor AS project_contractor,
+                    p.description AS project_description, u.barangay_name
              FROM transactions t 
              JOIN projects p ON t.project_id = p.id 
              JOIN users u ON p.user_id = u.id 
@@ -114,20 +119,34 @@ ob_start();
                                 </td>
                                 <td class="px-6 py-4">
                                     <div class="font-bold text-slate-800">₱<?= number_format($tx['amount'], 2) ?></div>
-                                    <div class="text-sm text-slate-500 capitalize whitespace-nowrap"><?= htmlspecialchars($tx['type']) ?> (<?= htmlspecialchars($tx['reference_no']) ?>)</div>
+                                    <div class="text-sm text-slate-500 whitespace-nowrap"><?= htmlspecialchars($tx['type'] === 'project_details' ? 'Project Details' : ucwords(str_replace('_', ' ', $tx['type']))) ?> (<?= htmlspecialchars($tx['reference_no']) ?>)</div>
+                                    <div class="mt-2 space-y-1 border-t border-slate-200 pt-2 text-xs text-slate-600">
+                                        <div>Project Reference: <span class="font-mono font-semibold text-slate-800"><?= htmlspecialchars($tx['project_reference_code'] ?? 'N/A') ?></span></div>
+                                        <div>Project Budget: <span class="font-semibold text-slate-800">₱<?= number_format((float) $tx['project_budget'], 2) ?></span></div>
+                                        <div>Budget Category: <span class="font-semibold text-slate-800"><?= htmlspecialchars(!empty($tx['project_budget_category']) ? $tx['project_budget_category'] : 'Not specified') ?></span></div>
+                                        <div>Project Status: <span class="font-semibold text-slate-800"><?= htmlspecialchars($projectStatusLabels[$tx['project_status']] ?? $tx['project_status']) ?></span></div>
+                                        <div>Dates: <span class="font-semibold text-slate-800"><?= !empty($tx['project_start_date']) ? date('M d, Y', strtotime($tx['project_start_date'])) : 'Not specified' ?> – <?= !empty($tx['project_finish_date']) ? date('M d, Y', strtotime($tx['project_finish_date'])) : 'Not specified' ?></span></div>
+                                        <div>Contractor: <span class="font-semibold text-slate-800"><?= htmlspecialchars(!empty($tx['project_contractor']) ? $tx['project_contractor'] : 'Not specified') ?></span></div>
+                                        <div class="whitespace-pre-line">Description: <?= htmlspecialchars(!empty($tx['project_description']) ? $tx['project_description'] : 'No description provided.') ?></div>
+                                    </div>
                                     <?php 
-                                        $paths = json_decode($tx['document_path'], true);
-                                        if (json_last_error() !== JSON_ERROR_NONE || !is_array($paths)) {
-                                            $paths = [$tx['document_path']];
+                                        $documentPath = $tx['document_path'] ?? null;
+                                        $paths = $documentPath !== null && $documentPath !== '' ? json_decode($documentPath, true) : [];
+                                        if ($documentPath !== null && $documentPath !== '' && (json_last_error() !== JSON_ERROR_NONE || !is_array($paths))) {
+                                            $paths = [$documentPath];
                                         }
                                     ?>
                                     <div class="flex flex-col gap-2 mt-2">
-                                        <?php foreach ($paths as $idx => $path): ?>
-                                            <button type="button" data-preview-file="<?= htmlspecialchars($path, ENT_QUOTES, 'UTF-8') ?>" data-preview-title="<?= htmlspecialchars(basename($path), ENT_QUOTES, 'UTF-8') ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white rounded-md text-xs font-bold transition-all border border-blue-100 hover:border-blue-600 w-max text-left" title="<?= htmlspecialchars(basename($path)) ?>">
-                                                <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                                                <span class="max-w-[150px] truncate"><?= htmlspecialchars(basename($path)) ?></span>
-                                            </button>
-                                        <?php endforeach; ?>
+                                        <?php if (!empty($paths)): ?>
+                                            <?php foreach ($paths as $path): ?>
+                                                <button type="button" data-preview-file="<?= htmlspecialchars($path, ENT_QUOTES, 'UTF-8') ?>" data-preview-title="<?= htmlspecialchars(basename($path), ENT_QUOTES, 'UTF-8') ?>" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white rounded-md text-xs font-bold transition-all border border-blue-100 hover:border-blue-600 w-max text-left" title="<?= htmlspecialchars(basename($path)) ?>">
+                                                    <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                                                    <span class="max-w-[150px] truncate"><?= htmlspecialchars(basename($path)) ?></span>
+                                                </button>
+                                            <?php endforeach; ?>
+                                        <?php else: ?>
+                                            <span class="text-xs text-slate-400">No attachment</span>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                                 <td class="px-6 py-4">

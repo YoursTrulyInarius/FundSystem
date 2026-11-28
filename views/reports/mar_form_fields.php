@@ -1,4 +1,10 @@
 <article class="mar-paper" aria-label="Annex 4 Monthly Accomplishment Report form">
+    <?php
+    if (empty($_SESSION['mar_csrf_token'])) {
+        $_SESSION['mar_csrf_token'] = bin2hex(random_bytes(32));
+    }
+    ?>
+    <input type="hidden" name="mar_csrf_token" value="<?= htmlspecialchars($_SESSION['mar_csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
     <div class="mar-header">
         <img src="/FundSystem/assets/img/lydo-annex4-seal.png" alt="Local Youth Development Office seal">
         <div class="mar-header-copy">
@@ -66,7 +72,7 @@
                         <tr>
                             <td><?= $label ?></td>
                             <td><input type="number" min="0" max="9999" name="sessions[<?= $type ?>][number]" value="0" required class="mar-cell-input" aria-label="<?= $label ?> number"></td>
-                            <td><input type="date" name="sessions[<?= $type ?>][date]" class="mar-cell-input" aria-label="<?= $label ?> date"></td>
+                            <td><input type="date" name="sessions[<?= $type ?>][date]" required class="mar-cell-input" aria-label="<?= $label ?> date"></td>
                             <?php foreach (['present_male', 'present_female', 'absent_male', 'absent_female'] as $field): ?>
                                 <td><input type="number" min="0" max="9999" name="sessions[<?= $type ?>][<?= $field ?>]" value="0" required class="mar-cell-input" aria-label="<?= $label ?> <?= str_replace('_', ' ', $field) ?>"></td>
                             <?php endforeach; ?>
@@ -132,17 +138,17 @@
         <section class="mar-signatures">
             <p>Prepared by:</p>
             <div class="mar-signature-pair">
-                <label class="mar-signature-item"><input name="signatories[secretary]" maxlength="150" data-mar-text class="mar-signature-name" aria-label="SK Secretary"><span>SK Secretary</span></label>
-                <label class="mar-signature-item"><input name="signatories[treasurer]" maxlength="150" data-mar-text class="mar-signature-name" aria-label="SK Treasurer"><span>SK Treasurer</span></label>
+                <label class="mar-signature-item"><input name="signatories[secretary]" maxlength="150" data-mar-text required class="mar-signature-name" aria-label="SK Secretary"><span>SK Secretary</span></label>
+                <label class="mar-signature-item"><input name="signatories[treasurer]" maxlength="150" data-mar-text required class="mar-signature-name" aria-label="SK Treasurer"><span>SK Treasurer</span></label>
             </div>
             <div class="mar-kagawad-grid">
                 <?php for ($i = 0; $i < 6; $i++): ?>
-                    <label class="mar-signature-item"><input name="signatories[kagawads][<?= $i ?>]" maxlength="150" data-mar-text class="mar-signature-name" aria-label="SK Kagawad <?= $i + 1 ?>"><span>SK Kagawad</span></label>
+                    <label class="mar-signature-item"><input name="signatories[kagawads][<?= $i ?>]" maxlength="150" data-mar-text required class="mar-signature-name" aria-label="SK Kagawad <?= $i + 1 ?>"><span>SK Kagawad</span></label>
                 <?php endfor; ?>
             </div>
             <div class="mar-chairperson">
                 <p>Noted By:</p>
-                <input name="signatories[chairperson]" maxlength="150" data-mar-text class="mar-signature-name" aria-label="SK Chairperson">
+                <input name="signatories[chairperson]" maxlength="150" data-mar-text required class="mar-signature-name" aria-label="SK Chairperson">
                 <p>SK Chairperson</p>
             </div>
         </section>
@@ -180,7 +186,7 @@
                     <tr>
                         <td>
                             <strong>OTHER</strong>
-                            <textarea name="other_details" rows="2" maxlength="1000" data-mar-text class="mar-cell-input" aria-label="Other attachment details"></textarea>
+                            <textarea name="other_details" rows="2" maxlength="1000" data-mar-text required class="mar-cell-input" aria-label="Other attachment details"></textarea>
                             <input type="file" name="other_images[]" accept="image/*" multiple data-other-images class="mar-upload" aria-label="Optional OTHER images; add up to five">
                             <span data-other-image-status class="mar-upload-status">Optional — upload 1–5 images, or leave blank.</span>
                         </td>
@@ -202,18 +208,18 @@
 
 <template id="activityRowTemplate">
     <tr>
-        <td><textarea name="activities[__INDEX__][description]" rows="2" maxlength="2000" data-mar-text class="mar-cell-input" aria-label="PPA name and description"></textarea></td>
-        <td><input name="activities[__INDEX__][center]" maxlength="255" data-mar-text class="mar-cell-input" aria-label="Center of youth participation"></td>
-        <td><input type="number" name="activities[__INDEX__][amount]" min="0" step="0.01" class="mar-cell-input" aria-label="Amount utilized"></td>
-        <td><input type="date" name="activities[__INDEX__][started]" class="mar-cell-input" aria-label="Activity start date"></td>
-        <td><input type="date" name="activities[__INDEX__][completed]" class="mar-cell-input" aria-label="Activity completion date"></td>
+        <td><textarea name="activities[__INDEX__][description]" rows="2" maxlength="2000" data-mar-text required class="mar-cell-input" aria-label="PPA name and description"></textarea></td>
+        <td><input name="activities[__INDEX__][center]" maxlength="255" data-mar-text required class="mar-cell-input" aria-label="Center of youth participation"></td>
+        <td><input type="number" name="activities[__INDEX__][amount]" min="0" step="0.01" required class="mar-cell-input" aria-label="Amount utilized"></td>
+        <td><input type="date" name="activities[__INDEX__][started]" required class="mar-cell-input" aria-label="Activity start date"></td>
+        <td><input type="date" name="activities[__INDEX__][completed]" required class="mar-cell-input" aria-label="Activity completion date"></td>
         <td class="mar-lydo-cell" aria-label="Reserved for LYDO remarks"></td>
     </tr>
 </template>
 
 <template id="resolutionRowTemplate">
     <tr>
-        <td><textarea name="resolutions[__INDEX__][description]" rows="2" maxlength="2000" data-mar-text class="mar-cell-input" aria-label="Resolution title and description"></textarea></td>
+        <td><textarea name="resolutions[__INDEX__][description]" rows="2" maxlength="2000" data-mar-text required class="mar-cell-input" aria-label="Resolution title and description"></textarea></td>
         <td class="mar-lydo-cell" aria-label="Reserved for LYDO remarks"></td>
     </tr>
 </template>

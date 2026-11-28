@@ -11,6 +11,9 @@ class Project {
     public $abyip_code;
     public $budget_category;
     public $budget;
+    public $start_date;
+    public $finish_date;
+    public $contractor;
     public $status;
     public $created_at;
 
@@ -58,26 +61,86 @@ class Project {
 
     // Create a new project
     public function create() {
-        $query = 'INSERT INTO ' . $this->table . ' (user_id, title, description, abyip_code, budget_category, budget) VALUES (:user_id, :title, :description, :abyip_code, :budget_category, :budget)';
-        $stmt = $this->conn->prepare($query);
-
         $this->title = htmlspecialchars(strip_tags($this->title));
         $this->description = htmlspecialchars(strip_tags($this->description));
-        $this->abyip_code = htmlspecialchars(strip_tags($this->abyip_code));
         $this->budget_category = htmlspecialchars(strip_tags($this->budget_category));
         $this->budget = htmlspecialchars(strip_tags($this->budget));
 
-        $stmt->bindParam(':user_id', $this->user_id);
-        $stmt->bindParam(':title', $this->title);
-        $stmt->bindParam(':description', $this->description);
-        $stmt->bindParam(':abyip_code', $this->abyip_code);
-        $stmt->bindParam(':budget_category', $this->budget_category);
-        $stmt->bindParam(':budget', $this->budget);
+        $this->conn->beginTransaction();
+        try {
+            $query = 'INSERT INTO ' . $this->table . '
+                (user_id, title, description, abyip_code, budget_category, budget, start_date, finish_date, contractor)
+                VALUES (:user_id, :title, :description, NULL, :budget_category, :budget, :start_date, :finish_date, :contractor)';
+            $stmt = $this->conn->prepare($query);
+            $stmt->execute([
+                ':user_id' => $this->user_id,
+                ':title' => $this->title,
+                ':description' => $this->description,
+                ':budget_category' => $this->budget_category,
+                ':budget' => $this->budget,
+                ':start_date' => $this->start_date,
+                ':finish_date' => $this->finish_date,
+                ':contractor' => $this->contractor
+            ]);
 
-        if ($stmt->execute()) {
+            $this->id = (int) $this->conn->lastInsertId();
+            if ($this->id <= 0) {
+                throw new RuntimeException('Unable to generate a project reference code.');
+            }
+
+            $this->abyip_code = sprintf('REF-%s-%06d', date('Y'), $this->id);
+            $codeStmt = $this->conn->prepare('UPDATE ' . $this->table . ' SET abyip_code = :abyip_code WHERE id = :id');
+            $codeStmt->execute([
+                ':abyip_code' => $this->abyip_code,
+                ':id' => $this->id
+            ]);
+            $this->conn->commit();
             return true;
+        } catch (Throwable $e) {
+            if ($this->conn->inTransaction()) {
+                $this->conn->rollBack();
+            }
+            throw $e;
         }
-        return false;
+    }
+
+    public function updateDetails($project_id, $user_id, $schedule = null) {
+        $fields = [
+            'title = :title',
+            'description = :description',
+            'budget_category = :budget_category',
+            'budget = :budget'
+        ];
+        $params = [
+            ':title' => htmlspecialchars(strip_tags($this->title)),
+            ':description' => htmlspecialchars(strip_tags($this->description)),
+            ':budget_category' => htmlspecialchars(strip_tags($this->budget_category)),
+            ':budget' => $this->budget,
+            ':id' => $project_id,
+            ':user_id' => $user_id
+        ];
+        if ($schedule !== null) {
+            $fields[] = 'start_date = :start_date';
+            $fields[] = 'finish_date = :finish_date';
+            $fields[] = 'contractor = :contractor';
+            $params[':start_date'] = $schedule['start_date'];
+            $params[':finish_date'] = $schedule['finish_date'];
+            $params[':contractor'] = htmlspecialchars(strip_tags($schedule['contractor']));
+        }
+
+        $query = 'UPDATE ' . $this->table . ' SET ' . implode(', ', $fields) . '
+                  WHERE id = :id AND user_id = :user_id';
+        $stmt = $this->conn->prepare($query);
+        return $stmt->execute($params);
+    }
+
+    public function delete($project_id, $user_id) {
+        $stmt = $this->conn->prepare('DELETE FROM ' . $this->table . ' WHERE id = :id AND user_id = :user_id');
+        $stmt->execute([
+            ':id' => $project_id,
+            ':user_id' => $user_id
+        ]);
+        return $stmt->rowCount() > 0;
     }
 }
 ?>

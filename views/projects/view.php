@@ -24,10 +24,33 @@ if (!$project) {
     echo "Project not found or access denied.";
     exit;
 }
+if (empty($_SESSION['project_csrf_token'])) {
+    $_SESSION['project_csrf_token'] = bin2hex(random_bytes(32));
+}
+$projectCsrfToken = $_SESSION['project_csrf_token'];
+$budgetCategories = [
+    'Equitable Access to Education',
+    'Environmental Protection',
+    'Climate Change Adaptation',
+    'Youth Employment & Livelihood',
+    'Health & Anti-Drug Abuse',
+    'Sports Development',
+    'Capability Building'
+];
+$projectCategoryIsCustom = !empty($project['budget_category']) &&
+    !in_array($project['budget_category'], $budgetCategories, true);
+$projectStatusLabels = ['planned' => 'Plan', 'ongoing' => 'Ongoing', 'completed' => 'Complete'];
 
 // Fetch Transactions
 $txModel = new Transaction($db);
-$transactions = $txModel->readByProject($project_id);
+$transactions = $txModel->readByProject($project_id)->fetchAll(PDO::FETCH_ASSOC);
+$hasProjectDetailsTransaction = false;
+foreach ($transactions as $transaction) {
+    if ($transaction['type'] === 'project_details') {
+        $hasProjectDetailsTransaction = true;
+        break;
+    }
+}
 
 // Fetch Milestones
 $stages = ['planning', 'lydo_approved', 'sk_fed_approved', 'final'];
@@ -53,19 +76,10 @@ ob_start();
             Back to Projects
         </a>
         <h2 class="text-2xl font-bold text-slate-900"><?= htmlspecialchars($project['title']) ?></h2>
-        <div class="text-sm text-slate-500 mt-1 flex items-center gap-2">
-            <span>Budget: <span class="font-bold text-slate-700">₱<?= number_format($project['budget'], 2) ?></span> &nbsp;|&nbsp; Status:</span>
-            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold capitalize border
-                <?= $project['status'] === 'completed' ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 
-                   ($project['status'] === 'ongoing' ? 'bg-blue-100 text-blue-800 border-blue-200' : 
-                   'bg-slate-100 text-slate-700 border-slate-200') ?>">
-                <?= htmlspecialchars($project['status']) ?>
-            </span>
-        </div>
     </div>
-    <button onclick="document.getElementById('txModal').classList.remove('hidden')" class="inline-flex items-center gap-1.5 justify-center px-4 py-2.5 bg-slate-900 text-white hover:bg-slate-700 shadow-sm rounded-lg text-sm font-bold transition-all">
-        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-        Add Transaction
+    <button type="button" id="openProjectDetailsButton" onclick="document.body.appendChild(document.getElementById('projectDetailsModal')); document.getElementById('projectDetailsModal').classList.remove('hidden'); document.getElementById('projectDetailsModal').style.display='block'" class="inline-flex items-center gap-1.5 justify-center px-4 py-2.5 bg-slate-900 text-white hover:bg-slate-700 shadow-sm rounded-lg text-sm font-bold transition-all">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        Project Details
     </button>
 </div>
 
@@ -78,6 +92,7 @@ ob_start();
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm text-slate-600">
+                <caption class="sr-only">Project details and financial transactions</caption>
                 <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-xs font-bold">
                     <tr>
                         <th class="px-6 py-4">Type</th>
@@ -86,11 +101,40 @@ ob_start();
                         <th class="px-6 py-4">Status</th>
                         <th class="px-6 py-4">Document</th>
                         <th class="px-6 py-4">Certificate</th>
+                        <th class="px-6 py-4">Start Date</th>
+                        <th class="px-6 py-4">Finish Date</th>
+                        <th class="px-6 py-4">Contractor</th>
                     </tr>
                 </thead>
                         <tbody class="divide-y divide-slate-100">
-                            <?php if($transactions->rowCount() > 0): ?>
-                                <?php while($row = $transactions->fetch(PDO::FETCH_ASSOC)): ?>
+                            <?php if (!$hasProjectDetailsTransaction): ?>
+                                <tr class="hover:bg-slate-50 transition-colors">
+                                    <td class="px-6 py-4 font-semibold text-slate-900">
+                                        <?= htmlspecialchars(!empty($project['budget_category']) ? $project['budget_category'] : 'Not specified') ?>
+                                        <span class="mt-1 block text-xs font-medium text-slate-600"><?= htmlspecialchars($project['title']) ?></span>
+                                        <?php if (!empty($project['description'])): ?>
+                                            <span class="mt-1 block whitespace-pre-line text-xs font-normal text-slate-500"><?= htmlspecialchars($project['description']) ?></span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="px-6 py-4 font-mono text-slate-700"><?= htmlspecialchars($project['abyip_code'] ?? 'N/A') ?></td>
+                                    <td class="px-6 py-4 font-bold text-slate-800">₱<?= number_format($project['budget'], 2) ?></td>
+                                    <td class="px-6 py-4">
+                                        <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold
+                                            <?= $project['status'] === 'completed' ? 'bg-emerald-100 text-emerald-800 border-emerald-200' :
+                                               ($project['status'] === 'ongoing' ? 'bg-blue-100 text-blue-800 border-blue-200' :
+                                               'bg-slate-100 text-slate-700 border-slate-200') ?>">
+                                            <?= htmlspecialchars($projectStatusLabels[$project['status']] ?? $project['status']) ?>
+                                        </span>
+                                    </td>
+                                    <td class="px-6 py-4 text-slate-400">—</td>
+                                    <td class="px-6 py-4 text-slate-400">—</td>
+                                    <td class="px-6 py-4 text-slate-700"><?= !empty($project['start_date']) ? date('M d, Y', strtotime($project['start_date'])) : '—' ?></td>
+                                    <td class="px-6 py-4 text-slate-700"><?= !empty($project['finish_date']) ? date('M d, Y', strtotime($project['finish_date'])) : '—' ?></td>
+                                    <td class="px-6 py-4 text-slate-700"><?= htmlspecialchars(!empty($project['contractor']) ? $project['contractor'] : '—') ?></td>
+                                </tr>
+                            <?php endif; ?>
+                            <?php if (!empty($transactions)): ?>
+                                <?php foreach ($transactions as $row): ?>
                                     <?php
                                         // Fetch certificate for this transaction if it exists
                                         $cert_query = $db->prepare("SELECT id, type FROM certifications WHERE transaction_id = :tx_id ORDER BY created_at DESC");
@@ -103,7 +147,18 @@ ob_start();
                                         }
                                     ?>
                                     <tr class="hover:bg-slate-50 transition-colors">
-                                        <td class="px-6 py-4 capitalize text-slate-900 font-semibold"><?= htmlspecialchars($row['type']) ?></td>
+                                        <td class="px-6 py-4 text-slate-900 font-semibold">
+                                            <?php if ($row['type'] === 'project_details'): ?>
+                                                <div>Project Details</div>
+                                                <div class="mt-1 text-xs font-medium text-slate-600"><?= htmlspecialchars($project['title']) ?></div>
+                                                <div class="mt-1 text-xs font-normal text-slate-600"><?= htmlspecialchars(!empty($project['budget_category']) ? $project['budget_category'] : 'Category not specified') ?></div>
+                                                <?php if (!empty($project['description'])): ?>
+                                                    <div class="mt-1 whitespace-pre-line text-xs font-normal text-slate-500"><?= htmlspecialchars($project['description']) ?></div>
+                                                <?php endif; ?>
+                                            <?php else: ?>
+                                                <span class="capitalize"><?= htmlspecialchars($row['type']) ?></span>
+                                            <?php endif; ?>
+                                        </td>
                                         <td class="px-6 py-4 text-slate-600"><?= htmlspecialchars($row['reference_no']) ?></td>
                                         <td class="px-6 py-4 font-bold text-slate-800">₱<?= number_format($row['amount'], 2) ?></td>
                                         <td class="px-6 py-4">
@@ -152,15 +207,11 @@ ob_start();
                                                 <p class="text-xs text-red-700 mt-2">Returned reason: <?= htmlspecialchars($row['remarks'] ?: 'No reason provided.') ?></p>
                                             <?php endif; ?>
                                         </td>
+                                        <td class="px-6 py-4 text-slate-700"><?= !empty($project['start_date']) ? date('M d, Y', strtotime($project['start_date'])) : '—' ?></td>
+                                        <td class="px-6 py-4 text-slate-700"><?= !empty($project['finish_date']) ? date('M d, Y', strtotime($project['finish_date'])) : '—' ?></td>
+                                        <td class="px-6 py-4 text-slate-700"><?= htmlspecialchars(!empty($project['contractor']) ? $project['contractor'] : '—') ?></td>
                                     </tr>
-                                <?php endwhile; ?>
-                            <?php else: ?>
-                                <tr>
-                                    <td colspan="6" class="px-6 py-12 text-center">
-                                        <svg class="mx-auto h-10 w-10 text-slate-300 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                        <p class="text-slate-500 font-medium">No financial transactions recorded yet.</p>
-                                    </td>
-                                </tr>
+                                <?php endforeach; ?>
                             <?php endif; ?>
                         </tbody>
                 </table>
@@ -225,108 +276,75 @@ ob_start();
     </div>
 </div>
 
-<!-- Add Transaction Modal -->
-<div id="txModal" class="hidden fixed inset-0 z-50 transition-all duration-300" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+<!-- Project Details Modal -->
+<div id="projectDetailsModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-labelledby="project-details-title" role="dialog" aria-modal="true">
     <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-        
-        <!-- Premium glassmorphism backdrop -->
-        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity duration-300" aria-hidden="true" onclick="document.getElementById('txModal').classList.add('hidden')"></div>
-
-        <!-- Modal panel with premium shadow and rounded corners -->
-        <div class="inline-block align-bottom bg-white rounded-2xl text-left shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-xl sm:w-full max-h-[calc(100vh-3rem)] overflow-y-auto border border-slate-100 ring-1 ring-slate-900/5">
-            
-            <!-- Header with subtle gradient -->
-            <div class="bg-gradient-to-b from-slate-50 to-white px-6 py-5 border-b border-slate-100">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center border border-blue-100">
-                        <svg class="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
-                    </div>
-                    <h3 class="text-xl font-bold text-slate-800" id="modal-title">Add Financial Transaction</h3>
+        <div data-close-project-details class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" aria-hidden="true" onclick="document.getElementById('projectDetailsModal').classList.add('hidden'); document.getElementById('projectDetailsModal').style.display='none'"></div>
+        <div class="relative z-10 inline-block align-bottom bg-white rounded-2xl text-left shadow-2xl sm:my-8 sm:align-middle sm:max-w-2xl sm:w-full max-h-[calc(100vh-3rem)] overflow-y-auto border border-slate-100">
+            <div class="flex items-start justify-between gap-4 px-6 py-5 border-b border-slate-100">
+                <div>
+                    <h3 class="text-xl font-bold text-slate-800" id="project-details-title">Project Details</h3>
+                    <p class="text-sm text-slate-500 mt-1">Saving submits the project details and budget to LYDO for review. The reference code is generated and cannot be changed.</p>
                 </div>
-                <p class="text-sm text-slate-500 mt-2 ml-13">Record a new disbursement or liquidation for this project.</p>
-            </div>
-            
-            <div id="txAlert" class="hidden mx-6 mt-4 p-4 rounded-xl text-sm bg-red-50 text-red-600 border border-red-100 flex items-start gap-2">
-                <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <span class="flex-1 message-content"></span>
-            </div>
-
-            <div class="px-6 py-5">
-                <form id="txForm" class="space-y-5" enctype="multipart/form-data">
-                    <input type="hidden" name="project_id" value="<?= $project_id ?>">
-                    
-                    <div class="space-y-1.5">
-                        <label class="block text-sm font-semibold text-slate-700">Transaction Type</label>
-                        <div class="relative">
-                            <select name="type" class="w-full pl-4 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-700 font-medium appearance-none transition-colors duration-200" required>
-                                <option value="disbursement">Disbursement Voucher</option>
-                                <option value="liquidation">Liquidation Report</option>
-                            </select>
-                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-400">
-                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="flex flex-col sm:flex-row gap-5">
-                        <div class="flex-1 space-y-1.5">
-                            <label class="block text-sm font-semibold text-slate-700">Amount (₱)</label>
-                            <div class="relative">
-                                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 font-medium">₱</div>
-                                <input type="number" step="0.01" name="amount" class="w-full pl-8 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-900 font-bold transition-colors duration-200" placeholder="0.00" required>
-                            </div>
-                        </div>
-                        <div class="flex-1 space-y-1.5">
-                            <label class="block text-sm font-semibold text-slate-700">Reference No.</label>
-                            <input type="text" name="reference_no" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-900 font-medium transition-colors duration-200" placeholder="e.g. DV-2023-001" required>
-                        </div>
-                    </div>
-
-                    <div class="space-y-1.5">
-                        <label class="block text-sm font-semibold text-slate-700">Supporting Document</label>
-                        <div id="dropzone" class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-slate-200 border-dashed rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors duration-200 group relative">
-                            <!-- Native file input covering the entire dropzone area -->
-                            <input id="file-upload" name="document[]" type="file" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" multiple required>
-                            
-                            <div class="space-y-1 text-center relative z-0">
-                                <svg class="mx-auto h-10 w-10 text-slate-400 group-hover:text-blue-500 transition-colors" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
-                                    <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                                </svg>
-                                <div class="flex text-sm text-slate-600 justify-center flex-col items-center gap-1">
-                                    <div class="flex">
-                                        <span class="relative bg-transparent rounded-md font-medium text-blue-600 group-hover:text-blue-500">
-                                            Upload files
-                                        </span>
-                                        <p class="pl-1">or drag and drop</p>
-                                    </div>
-                                    <span id="file-name-display" class="text-xs text-slate-500 font-medium"></span>
-                                </div>
-                                <p class="text-xs text-slate-500 mt-2">PDF, PNG, JPG, DOC up to 10MB</p>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="space-y-1.5">
-                        <label class="block text-sm font-semibold text-slate-700">Remarks <span class="text-slate-400 font-normal">(Optional)</span></label>
-                        <textarea name="remarks" rows="3" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-700 resize-none transition-colors duration-200" placeholder="Add any additional details here..."></textarea>
-                    </div>
-                </form>
-            </div>
-            
-            <div class="bg-slate-50 px-6 py-4 border-t border-slate-100 flex flex-col-reverse sm:flex-row justify-end gap-3 rounded-b-2xl">
-                <button type="button" onclick="document.getElementById('txModal').classList.add('hidden')" class="w-full sm:w-auto inline-flex justify-center items-center px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-200 transition-all duration-200 shadow-sm">
-                    Cancel
+                <button type="button" data-close-project-details aria-label="Close Project Details" class="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" onclick="document.getElementById('projectDetailsModal').classList.add('hidden'); document.getElementById('projectDetailsModal').style.display='none'">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
-                <button type="submit" form="txForm" id="submitTxBtn" class="w-full sm:w-auto inline-flex justify-center items-center gap-2 px-6 py-2.5 rounded-xl border border-transparent bg-slate-900 text-sm font-semibold text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 transition-all duration-200 shadow-md hover:shadow-lg">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                    Save Transaction
-                </button>
+            </div>
+            <form id="projectDetailsForm" class="px-6 py-5 space-y-5">
+                <input type="hidden" name="project_id" value="<?= (int) $project['id'] ?>">
+                <input type="hidden" name="project_csrf_token" value="<?= htmlspecialchars($projectCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                <div>
+                    <label for="projectTitle" class="block text-sm font-semibold text-slate-700 mb-1.5">Project Title</label>
+                    <input id="projectTitle" name="title" type="text" maxlength="255" required value="<?= htmlspecialchars($project['title'], ENT_QUOTES, 'UTF-8') ?>" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="projectReferenceCode" class="block text-sm font-semibold text-slate-700 mb-1.5">Reference Code</label>
+                        <input id="projectReferenceCode" type="text" readonly value="<?= htmlspecialchars($project['abyip_code'] ?? '', ENT_QUOTES, 'UTF-8') ?>" class="w-full px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-slate-500">
+                    </div>
+                    <div>
+                        <label for="projectBudget" class="block text-sm font-semibold text-slate-700 mb-1.5">Approved Budget (₱)</label>
+                        <input id="projectBudget" name="budget" type="number" min="0.01" step="0.01" required value="<?= htmlspecialchars(number_format((float) $project['budget'], 2, '.', ''), ENT_QUOTES, 'UTF-8') ?>" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="projectStartDate" class="block text-sm font-semibold text-slate-700 mb-1.5">Start Date</label>
+                        <input id="projectStartDate" name="start_date" type="date" value="<?= htmlspecialchars($project['start_date'] ?? '', ENT_QUOTES, 'UTF-8') ?>" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none">
+                    </div>
+                    <div>
+                        <label for="projectFinishDate" class="block text-sm font-semibold text-slate-700 mb-1.5">Finish Date</label>
+                        <input id="projectFinishDate" name="finish_date" type="date" value="<?= htmlspecialchars($project['finish_date'] ?? '', ENT_QUOTES, 'UTF-8') ?>" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label for="projectContractor" class="block text-sm font-semibold text-slate-700 mb-1.5">Contractor</label>
+                    <input id="projectContractor" name="contractor" type="text" maxlength="255" value="<?= htmlspecialchars($project['contractor'] ?? '', ENT_QUOTES, 'UTF-8') ?>" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none">
+                </div>
+                <div>
+                    <label for="projectBudgetCategory" class="block text-sm font-semibold text-slate-700 mb-1.5">Budget Category</label>
+                    <select id="projectBudgetCategory" name="budget_category" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none">
+                        <?php foreach ($budgetCategories as $category): ?>
+                            <option value="<?= htmlspecialchars($category, ENT_QUOTES, 'UTF-8') ?>" <?= $project['budget_category'] === $category ? 'selected' : '' ?>><?= htmlspecialchars($category === 'Climate Change Adaptation' ? 'Climate Change Adaptation & Disaster Risk' : $category, ENT_QUOTES, 'UTF-8') ?></option>
+                        <?php endforeach; ?>
+                        <option value="Other" <?= $projectCategoryIsCustom || $project['budget_category'] === 'Other' ? 'selected' : '' ?>>Other</option>
+                    </select>
+                    <input id="customProjectBudgetCategory" name="custom_budget_category" type="text" maxlength="100" value="<?= $projectCategoryIsCustom ? htmlspecialchars($project['budget_category'], ENT_QUOTES, 'UTF-8') : '' ?>" class="<?= $projectCategoryIsCustom || $project['budget_category'] === 'Other' ? 'mt-3 w-full' : 'hidden mt-3 w-full' ?> px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none" placeholder="Enter a budget category">
+                </div>
+                <div>
+                    <label for="projectDescription" class="block text-sm font-semibold text-slate-700 mb-1.5">Description / Alignment with ABYIP</label>
+                    <textarea id="projectDescription" name="description" rows="3" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none resize-y"><?= htmlspecialchars($project['description'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
+                </div>
+            </form>
+            <div class="bg-slate-50 px-6 py-4 border-t border-slate-100 flex justify-end gap-3">
+                <button type="button" data-close-project-details onclick="document.getElementById('projectDetailsModal').classList.add('hidden'); document.getElementById('projectDetailsModal').style.display='none'" class="px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+                <button type="submit" form="projectDetailsForm" id="saveProjectDetailsBtn" class="px-6 py-2.5 rounded-xl bg-slate-900 text-sm font-semibold text-white hover:bg-slate-800">Save &amp; Submit for Review</button>
             </div>
         </div>
     </div>
 </div>
 
-<script src="assets/js/transactions.js"></script>
+<script src="/FundSystem/assets/js/project-details.js?v=project-review-1"></script>
 
 <script>
 function updateProjectStatus(projectId, newStatus) {

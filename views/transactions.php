@@ -9,6 +9,7 @@ $status_options = [
     'recorded' => 'Recorded',
     'returned' => 'Returned'
 ];
+$projectStatusLabels = ['planned' => 'Plan', 'ongoing' => 'Ongoing', 'completed' => 'Complete'];
 $isSkCouncil = ($_SESSION['role'] ?? '') === 'sk_admin';
 $selected_status = $_GET['status'] ?? '';
 if (!array_key_exists($selected_status, $status_options)) {
@@ -31,7 +32,11 @@ if (!$isSkCouncil) {
     }
 }
 
-$history_tx_query = "SELECT t.*, p.title as project_title, u.barangay_name
+$history_tx_query = "SELECT t.*, p.title as project_title, p.abyip_code AS project_reference_code,
+        p.budget AS project_budget, p.budget_category AS project_budget_category,
+        p.status AS project_status, p.start_date AS project_start_date,
+        p.finish_date AS project_finish_date, p.contractor AS project_contractor,
+        p.description AS project_description, u.barangay_name
     FROM transactions t
     JOIN projects p ON t.project_id = p.id
     JOIN users u ON p.user_id = u.id
@@ -111,7 +116,16 @@ ob_start();
                             </td>
                             <td class="px-6 py-5">
                                 <div class="font-bold text-slate-800">₱<?= number_format($tx['amount'], 2) ?></div>
-                                <div class="text-sm text-slate-500 capitalize whitespace-nowrap"><?= htmlspecialchars($tx['type']) ?> (<?= htmlspecialchars($tx['reference_no']) ?>)</div>
+                                <div class="text-sm text-slate-500 whitespace-nowrap"><?= $tx['type'] === 'project_details' ? 'Project Details' : htmlspecialchars(ucfirst($tx['type'])) ?> (<?= htmlspecialchars($tx['reference_no']) ?>)</div>
+                                <div class="mt-2 space-y-1 border-t border-slate-200 pt-2 text-xs text-slate-600">
+                                    <div>Project Reference: <span class="font-mono font-semibold text-slate-800"><?= htmlspecialchars($tx['project_reference_code'] ?? 'N/A') ?></span></div>
+                                    <div>Project Budget: <span class="font-semibold text-slate-800">₱<?= number_format((float) $tx['project_budget'], 2) ?></span></div>
+                                    <div>Budget Category: <span class="font-semibold text-slate-800"><?= htmlspecialchars(!empty($tx['project_budget_category']) ? $tx['project_budget_category'] : 'Not specified') ?></span></div>
+                                    <div>Project Status: <span class="font-semibold text-slate-800"><?= htmlspecialchars($projectStatusLabels[$tx['project_status']] ?? $tx['project_status']) ?></span></div>
+                                    <div>Dates: <span class="font-semibold text-slate-800"><?= !empty($tx['project_start_date']) ? date('M d, Y', strtotime($tx['project_start_date'])) : 'Not specified' ?> – <?= !empty($tx['project_finish_date']) ? date('M d, Y', strtotime($tx['project_finish_date'])) : 'Not specified' ?></span></div>
+                                    <div>Contractor: <span class="font-semibold text-slate-800"><?= htmlspecialchars(!empty($tx['project_contractor']) ? $tx['project_contractor'] : 'Not specified') ?></span></div>
+                                    <div class="whitespace-pre-line">Description: <?= htmlspecialchars(!empty($tx['project_description']) ? $tx['project_description'] : 'No description provided.') ?></div>
+                                </div>
                                 <?php if (!empty($tx['document_path'])): ?>
                                     <?php 
                                         $paths = json_decode($tx['document_path'], true);

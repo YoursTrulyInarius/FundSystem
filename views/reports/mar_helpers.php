@@ -90,12 +90,19 @@ function mar_details_payload($report) {
             'attachments' => array_fill_keys(['session_minutes', 'attendance_records', 'post_activity_reports', 'financial_reports', 'other'], '')
         ];
 
+    $submittedAt = DateTimeImmutable::createFromFormat(
+        'Y-m-d H:i:s',
+        (string)($report['submitted_at'] ?? ''),
+        new DateTimeZone('Asia/Manila')
+    );
+
     return [
         'report_id' => (int)($report['id'] ?? 0),
         'month' => (int)($report['month'] ?? 0),
         'year' => (string)($report['year'] ?? ''),
         'barangay' => (string)($report['barangay_name'] ?? ''),
         'submitter' => (string)($report['submitter'] ?? ''),
+        'submitted_at' => $submittedAt ? $submittedAt->format('M d, Y h:i A') . ' (PHT)' : '',
         'form' => $form,
         'attachments' => $attachments,
         'attachment_keys' => $attachmentKeys,

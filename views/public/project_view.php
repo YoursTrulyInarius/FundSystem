@@ -33,7 +33,7 @@ require_once 'includes/config.php';
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
                     <span class="badge badge-primary">Budget ₱<?= number_format($project['budget'], 2) ?></span>
-                    <span class="badge badge-status capitalize"><?= htmlspecialchars($project['status']) ?></span>
+                    <span class="badge badge-status capitalize"><?= htmlspecialchars(['planned' => 'Plan', 'ongoing' => 'Ongoing', 'completed' => 'Complete'][$project['status']] ?? $project['status']) ?></span>
                 </div>
             </div>
 
@@ -55,12 +55,28 @@ require_once 'includes/config.php';
                     <div class="stat-box">
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                             <div>
-                                <p class="detail-label">Abyip code</p>
+                                <p class="detail-label">Reference Code</p>
                                 <p class="mt-1 text-slate-900 font-semibold"><?= htmlspecialchars($project['abyip_code'] ?? 'N/A') ?></p>
                             </div>
                             <div>
                                 <p class="detail-label">Budget category</p>
                                 <p class="mt-1 text-slate-900 font-semibold"><?= htmlspecialchars($project['budget_category'] ?? 'N/A') ?></p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div>
+                                <p class="detail-label">Start Date</p>
+                                <p class="mt-1 text-slate-900 font-semibold"><?= !empty($project['start_date']) ? date('M d, Y', strtotime($project['start_date'])) : 'Not specified' ?></p>
+                            </div>
+                            <div>
+                                <p class="detail-label">Finish Date</p>
+                                <p class="mt-1 text-slate-900 font-semibold"><?= !empty($project['finish_date']) ? date('M d, Y', strtotime($project['finish_date'])) : 'Not specified' ?></p>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <p class="detail-label">Contractor</p>
+                                <p class="mt-1 text-slate-900 font-semibold"><?= htmlspecialchars($project['contractor'] ?? 'Not specified') ?></p>
                             </div>
                         </div>
                     </div>
@@ -114,7 +130,7 @@ require_once 'includes/config.php';
                                     <?php else: ?>
                                         <?php foreach ($transactions as $tx): ?>
                                             <tr class="border-t border-slate-200">
-                                                <td class="px-4 py-3 capitalize"><?= htmlspecialchars($tx['type']) ?></td>
+                                                <td class="px-4 py-3"><?= $tx['type'] === 'project_details' ? 'Project Details' : htmlspecialchars(ucfirst($tx['type'])) ?></td>
                                                 <td class="px-4 py-3"><?= htmlspecialchars($tx['reference_no']) ?></td>
                                                 <td class="px-4 py-3 font-semibold">₱<?= number_format($tx['amount'], 2) ?></td>
                                                 <td class="px-4 py-3 capitalize">
@@ -151,7 +167,7 @@ require_once 'includes/config.php';
                             </div>
                             <div>
                                 <dt class="detail-label">Status</dt>
-                                <dd class="mt-1 text-slate-900 font-semibold capitalize"><?= htmlspecialchars($project['status']) ?></dd>
+                                <dd class="mt-1 text-slate-900 font-semibold capitalize"><?= htmlspecialchars(['planned' => 'Plan', 'ongoing' => 'Ongoing', 'completed' => 'Complete'][$project['status']] ?? $project['status']) ?></dd>
                             </div>
                             <div>
                                 <dt class="detail-label">Created</dt>

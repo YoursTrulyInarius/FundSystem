@@ -27,6 +27,12 @@ class ReportController {
         if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'sk_admin') {
             $this->respond(['success' => false, 'message' => 'Unauthorized access.']);
         }
+        $submittedToken = $_POST['mar_csrf_token'] ?? '';
+        $sessionToken = $_SESSION['mar_csrf_token'] ?? '';
+        if (!is_string($submittedToken) || $submittedToken === '' || !is_string($sessionToken) ||
+            !hash_equals($sessionToken, $submittedToken)) {
+            $this->respond(['success' => false, 'message' => 'Invalid or expired MAR form token. Reload the page and try again.']);
+        }
     }
 
     private function getOwnedReport($db, $reportId) {
@@ -53,7 +59,7 @@ class ReportController {
         return is_string($value) && preg_match("~^[\\p{L}\\p{M}\\p{N}\\s.,;:'\"()/&+#%-]*$~u", $value) === 1;
     }
 
-    private function normalizeFormData() {
+    private function normalizeFormData($month = null, $year = null) {
         $sessions = $_POST['sessions'] ?? [];
         $activities = $_POST['activities'] ?? [];
         $resolutions = $_POST['resolutions'] ?? [];
@@ -76,7 +82,10 @@ class ReportController {
             }
             $normalizedSessions[$type] = [];
             foreach (['number', 'present_male', 'present_female', 'absent_male', 'absent_female'] as $field) {
-                $raw = $row[$field] ?? '0';
+                if (!array_key_exists($field, $row)) {
+                    return false;
+                }
+                $raw = $row[$field];
                 $value = filter_var($raw, FILTER_VALIDATE_INT);
                 if ($value === false || $value < 0 || $value > 9999) {
                     return false;
@@ -87,7 +96,10 @@ class ReportController {
             if (!is_string($date) || !$this->isValidDate($date)) {
                 return false;
             }
-            if ($normalizedSessions[$type]['number'] > 0 && $date === '') {
+            if ($date === '') {
+                return false;
+            }
+            if ($month !== null && $year !== null && substr($date, 0, 7) !== sprintf('%04d-%02d', $year, $month)) {
                 return false;
             }
             $normalizedSessions[$type]['date'] = $date;
@@ -111,10 +123,18 @@ class ReportController {
             if ($description === '' && $center === '' && $amount === '' && $started === '' && $completed === '') {
                 continue;
             }
+            if (strlen($description) > 2000 || strlen($center) > 255) {
+                return false;
+            }
             if ($description === '' || $center === '' || !$this->isValidMarText($description) ||
                 !$this->isValidMarText($center) || !preg_match('/^\d{1,12}(\.\d{1,2})?$/', $amount) ||
-                !$this->isValidDate($started) || !$this->isValidDate($completed) ||
+                $started === '' || $completed === '' || !$this->isValidDate($started) || !$this->isValidDate($completed) ||
                 ($started !== '' && $completed !== '' && $completed < $started)) {
+                return false;
+            }
+            if (($month !== null && $year !== null) &&
+                (substr($started, 0, 7) !== sprintf('%04d-%02d', $year, $month) ||
+                 substr($completed, 0, 7) !== sprintf('%04d-%02d', $year, $month))) {
                 return false;
             }
             $normalizedActivities[] = [
@@ -124,6 +144,9 @@ class ReportController {
                 'started' => $started,
                 'completed' => $completed
             ];
+        }
+        if (count($normalizedActivities) === 0) {
+            return false;
         }
 
         $normalizedResolutions = [];
@@ -136,11 +159,17 @@ class ReportController {
             }
             $description = trim($row['description'] ?? '');
             if ($description !== '') {
+                if (strlen($description) > 2000) {
+                    return false;
+                }
                 if (!$this->isValidMarText($description)) {
                     return false;
                 }
                 $normalizedResolutions[] = substr($description, 0, 2000);
             }
+        }
+        if (count($normalizedResolutions) === 0) {
+            return false;
         }
 
         $normalizedSignatories = [];
@@ -149,7 +178,10 @@ class ReportController {
                 return false;
             }
             $value = trim($signatories[$field] ?? '');
-            if (!$this->isValidMarText($value)) {
+            if (strlen($value) > 150) {
+                return false;
+            }
+            if ($value === '' || !$this->isValidMarText($value)) {
                 return false;
             }
             $normalizedSignatories[$field] = substr($value, 0, 150);
@@ -164,13 +196,19 @@ class ReportController {
                 return false;
             }
             $value = trim($kagawads[$i] ?? '');
-            if (!$this->isValidMarText($value)) {
+            if (strlen($value) > 150) {
+                return false;
+            }
+            if ($value === '' || !$this->isValidMarText($value)) {
                 return false;
             }
             $normalizedSignatories['kagawads'][] = substr($value, 0, 150);
         }
         $otherDetails = trim($otherDetails);
-        if (!$this->isValidMarText($otherDetails)) {
+        if (strlen($otherDetails) > 1000) {
+            return false;
+        }
+        if ($otherDetails === '' || !$this->isValidMarText($otherDetails)) {
             return false;
         }
 
@@ -194,6 +232,9 @@ class ReportController {
 
         $extension = strtolower(pathinfo(basename($file['name']), PATHINFO_EXTENSION));
         if (!in_array($extension, ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'], true)) {
+            return false;
+        }
+        if (!$this->isValidRequiredDocument($file['tmp_name'], $extension)) {
             return false;
         }
         $uploadDirectory = __DIR__ . '/../uploads/mars';
@@ -220,6 +261,51 @@ class ReportController {
         return array_values(array_filter($images, function($path) {
             return is_string($path) && preg_match('~^uploads/mars/other_image_[a-f0-9]{32}\.(?:jpe?g|png|gif|webp)$~i', $path);
         }));
+    }
+
+    private function isValidRequiredDocument($temporaryPath, $extension) {
+        if (!is_string($temporaryPath) || !is_file($temporaryPath)) {
+            return false;
+        }
+        if (in_array($extension, ['jpg', 'jpeg', 'png'], true)) {
+            $imageInfo = @getimagesize($temporaryPath);
+            if ($imageInfo === false) {
+                return false;
+            }
+            $expectedMime = [
+                'jpg' => 'image/jpeg',
+                'jpeg' => 'image/jpeg',
+                'png' => 'image/png'
+            ];
+            return ($imageInfo['mime'] ?? '') === $expectedMime[$extension];
+        }
+        $handle = @fopen($temporaryPath, 'rb');
+        if ($handle === false) {
+            return false;
+        }
+        $header = fread($handle, 8);
+        fclose($handle);
+        if ($extension === 'pdf') {
+            return strncmp((string)$header, '%PDF-', 5) === 0;
+        }
+        if ($extension === 'doc') {
+            return strtoupper(bin2hex((string)$header)) === 'D0CF11E0A1B11AE1';
+        }
+        if ($extension === 'docx') {
+            return strncmp((string)$header, 'PK', 2) === 0;
+        }
+        return false;
+    }
+
+    private function storedDocumentExists($relativePath) {
+        if (!is_string($relativePath) || strpos($relativePath, 'uploads/mars/') !== 0) {
+            return false;
+        }
+        $absolutePath = realpath(__DIR__ . '/../' . $relativePath);
+        $uploadDirectory = realpath(__DIR__ . '/../uploads/mars');
+        return $absolutePath !== false && $uploadDirectory !== false &&
+            strpos($absolutePath, $uploadDirectory . DIRECTORY_SEPARATOR) === 0 &&
+            is_file($absolutePath);
     }
 
     private function saveUploadedImages($field, &$newFiles) {
@@ -313,10 +399,20 @@ class ReportController {
             $report->user_id = $_SESSION['user_id'];
             $report->month = filter_var($_POST['month'] ?? null, FILTER_VALIDATE_INT);
             $report->year = filter_var($_POST['year'] ?? null, FILTER_VALIDATE_INT);
-            $formData = $this->normalizeFormData();
+            $formData = $this->normalizeFormData($report->month, $report->year);
             if (!$report->month || $report->month < 1 || $report->month > 12 ||
                 !$report->year || $report->year < 1901 || $report->year > 2155 || $formData === false) {
                 $this->respond(['success' => false, 'message' => 'Check the reporting period and remove invalid values or unsupported characters from the MAR form.']);
+            }
+
+            $duplicateStmt = $db->prepare("SELECT id FROM reports WHERE user_id = :user_id AND month = :month AND year = :year LIMIT 1");
+            $duplicateStmt->execute([
+                ':user_id' => $_SESSION['user_id'],
+                ':month' => $report->month,
+                ':year' => $report->year
+            ]);
+            if ($duplicateStmt->fetch()) {
+                $this->respond(['success' => false, 'message' => 'A MAR has already been submitted for this reporting period.']);
             }
 
             $newFiles = [];
@@ -370,8 +466,7 @@ class ReportController {
         $reportId = is_scalar($rawReportId) ? filter_var($rawReportId, FILTER_VALIDATE_INT) : false;
         $month = filter_var($_POST['month'] ?? null, FILTER_VALIDATE_INT);
         $year = filter_var($_POST['year'] ?? null, FILTER_VALIDATE_INT);
-        $formData = $this->normalizeFormData();
-        if (!$reportId || !$month || $month < 1 || $month > 12 || !$year || $year < 1901 || $year > 2155 || $formData === false) {
+        if (!$reportId || !$month || $month < 1 || $month > 12 || !$year || $year < 1901 || $year > 2155) {
             $this->respond(['success' => false, 'message' => 'Check the reporting period and remove invalid values or unsupported characters from the MAR form.']);
         }
 
@@ -380,6 +475,13 @@ class ReportController {
         $report = $this->getOwnedReport($db, $reportId);
         if (!$report || $report['status'] !== 'returned') {
             $this->respond(['success' => false, 'message' => 'Only a returned MAR can be corrected and resubmitted.']);
+        }
+        if ((int)$report['month'] !== (int)$month || (int)$report['year'] !== (int)$year) {
+            $this->respond(['success' => false, 'message' => 'The reporting period cannot be changed when resubmitting a returned MAR.']);
+        }
+        $formData = $this->normalizeFormData($month, $year);
+        if ($formData === false) {
+            $this->respond(['success' => false, 'message' => 'Check the reporting period and complete all required MAR fields with valid values.']);
         }
 
         $columns = [
@@ -418,6 +520,12 @@ class ReportController {
                 }
                 $this->respond(['success' => false, 'message' => "Upload the missing required document: $field."]);
             }
+            if ($uploadedPath === null && !$this->storedDocumentExists($paths[$column])) {
+                foreach ($newFiles as $path) {
+                    $this->removeStoredDocument($path);
+                }
+                $this->respond(['success' => false, 'message' => "The existing required document is missing: $field. Upload a replacement."]);
+            }
         }
 
         $stmt = $db->prepare("UPDATE reports
@@ -426,7 +534,7 @@ class ReportController {
                 attendance_records_path = :attendance_records_path,
                 post_activity_reports_path = :post_activity_reports_path,
                 financial_reports_path = :financial_reports_path,
-                status = 'pending', remarks = NULL
+                status = 'pending', remarks = NULL, submitted_at = CURRENT_TIMESTAMP
             WHERE id = :id AND user_id = :user_id AND status = 'returned'");
         $updated = $stmt->execute([
             ':month' => $month,
@@ -476,6 +584,9 @@ class ReportController {
         $allowedExtensions = ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'];
         if (!in_array($extension, $allowedExtensions, true)) {
             $this->respond(['success' => false, 'message' => 'Invalid file format. Allowed: PDF, DOC/DOCX, JPG, JPEG, PNG.']);
+        }
+        if (!$this->isValidRequiredDocument($file['tmp_name'], $extension)) {
+            $this->respond(['success' => false, 'message' => 'Invalid or corrupted document content.']);
         }
 
         $database = new Database();

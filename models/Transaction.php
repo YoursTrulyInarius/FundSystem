@@ -45,5 +45,61 @@ class Transaction {
         }
         return false;
     }
+
+    public function submitProjectDetails($project_id, $reference_no, $amount) {
+        $query = "SELECT id, status
+                  FROM " . $this->table . "
+                  WHERE project_id = :project_id
+                    AND type = 'project_details'
+                    AND status IN ('pending', 'returned')
+                  ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, id DESC
+                  LIMIT 1
+                  FOR UPDATE";
+        $stmt = $this->conn->prepare($query);
+        $stmt->execute([':project_id' => $project_id]);
+        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($existing && $existing['status'] === 'returned') {
+            $certificate = $this->conn->prepare(
+                'SELECT id FROM certifications WHERE transaction_id = :transaction_id LIMIT 1'
+            );
+            $certificate->execute([':transaction_id' => $existing['id']]);
+            if ($certificate->fetch(PDO::FETCH_ASSOC)) {
+                $existing = false;
+            }
+        }
+
+        if ($existing) {
+            $update = $this->conn->prepare(
+                "UPDATE " . $this->table . "
+                 SET amount = :amount,
+                     reference_no = :reference_no,
+                     document_path = NULL,
+                     status = 'pending',
+                     reviewed_by = NULL,
+                     recorded_by = NULL,
+                     remarks = NULL,
+                     deficiency_reason = NULL,
+                     created_at = CURRENT_TIMESTAMP
+                 WHERE id = :id"
+            );
+            return $update->execute([
+                ':amount' => $amount,
+                ':reference_no' => $reference_no,
+                ':id' => $existing['id']
+            ]);
+        }
+
+        $insert = $this->conn->prepare(
+            "INSERT INTO " . $this->table . "
+             (project_id, type, amount, reference_no, document_path)
+             VALUES (:project_id, 'project_details', :amount, :reference_no, NULL)"
+        );
+        return $insert->execute([
+            ':project_id' => $project_id,
+            ':amount' => $amount,
+            ':reference_no' => $reference_no
+        ]);
+    }
 }
 ?>

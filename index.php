@@ -140,6 +140,14 @@ switch ($route) {
         }
         break;
 
+    case 'sk-council-profile':
+        if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'sk_admin') {
+            header("Location: " . $base_path . "login");
+            exit;
+        }
+        require 'views/dashboards/sk-council-profile.php';
+        break;
+
     case 'transactions':
         if (!isset($_SESSION['user_id'])) {
             header("Location: " . $base_path . "login");
@@ -178,6 +186,24 @@ switch ($route) {
         require 'controllers/ProjectController.php';
         $proj = new ProjectController();
         $proj->create();
+        break;
+
+    case 'api/projects/update':
+        require 'controllers/ProjectController.php';
+        $proj = new ProjectController();
+        $proj->update();
+        break;
+
+    case 'api/projects/submit_details':
+        require 'controllers/ProjectController.php';
+        $proj = new ProjectController();
+        $proj->submit_details();
+        break;
+
+    case 'api/projects/delete':
+        require 'controllers/ProjectController.php';
+        $proj = new ProjectController();
+        $proj->delete();
         break;
 
     case 'api/transactions/submit':
@@ -284,6 +310,12 @@ switch ($route) {
         require 'controllers/PublicController.php';
         $publicCtrl = new PublicController();
         $publicCtrl->updateProfile();
+        break;
+
+    case 'api/sk-council/update_profile':
+        require 'controllers/PublicController.php';
+        $publicCtrl = new PublicController();
+        $publicCtrl->updateCouncilProfile();
         break;
 
     default:

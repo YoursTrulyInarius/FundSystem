@@ -395,6 +395,12 @@ class LYDOController {
             'resolutions' => $resolutionRemarks,
             'attachments' => $normalizedAttachmentRemarks
         ];
+        $hasRemarks = count(array_filter(
+            array_merge($activityRemarks, $resolutionRemarks, array_values($normalizedAttachmentRemarks)),
+            static function($remark) {
+                return $remark !== '';
+            }
+        )) > 0;
         $encodedFormData = json_encode($formData, JSON_UNESCAPED_UNICODE);
         if ($encodedFormData === false) {
             $db->rollBack();
@@ -402,10 +408,24 @@ class LYDOController {
             return;
         }
 
-        $updateStmt = $db->prepare("UPDATE reports SET form_data = :form_data WHERE id = :id AND status = 'pending'");
-        $updateStmt->execute([':form_data' => $encodedFormData, ':id' => $reportId]);
+        $updateStmt = $db->prepare("UPDATE reports
+            SET form_data = :form_data,
+                status = :status,
+                remarks = :rejection_reason
+            WHERE id = :id AND status = 'pending'");
+        $updateStmt->execute([
+            ':form_data' => $encodedFormData,
+            ':status' => $hasRemarks ? 'returned' : 'pending',
+            ':rejection_reason' => $hasRemarks ? 'Returned for correction. Please review the LYDO remarks on the MAR form.' : null,
+            ':id' => $reportId
+        ]);
         $db->commit();
-        echo json_encode(['success' => true, 'message' => 'LYDO remarks saved.']);
+        echo json_encode([
+            'success' => true,
+            'message' => $hasRemarks
+                ? 'LYDO remarks saved. The MAR was automatically returned to the SK Council.'
+                : 'LYDO remarks saved.'
+        ]);
     }
 }
 ?>

@@ -334,6 +334,11 @@
             border: 1px solid #dbeafe;
             color: #2563eb;
             display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+            overflow: hidden;
+        }
+        .official-avatar img {
+            display: block; width: 100%; height: 100%;
+            flex: none; object-fit: cover; border-radius: inherit;
         }
         .official-name { font-weight: 800; color: var(--c-text); font-size: 1rem; }
         .official-meta { font-size: 0.78rem; color: var(--c-text-muted); margin-top: 0.15rem; }
@@ -531,12 +536,13 @@
                     <?php else: ?>
                         <?php foreach ($projects as $proj):
                             $ps = $proj['status'] ?? 'pending';
+                            $projectStatusLabel = ['planned' => 'Plan', 'ongoing' => 'Ongoing', 'completed' => 'Complete'][$ps] ?? $ps;
                         ?>
                         <div class="project-item">
                             <div class="project-item-top">
                                 <span class="badge badge-<?= $ps ?>">
                                     <span class="badge-dot dot-<?= $ps ?>"></span>
-                                    <?= htmlspecialchars($ps) ?>
+                                    <?= htmlspecialchars($projectStatusLabel) ?>
                                 </span>
                                 <span class="project-budget">&#8369;<?= number_format($proj['budget'], 2) ?></span>
                             </div>
@@ -591,7 +597,7 @@
                                         <div class="td-strong"><?= htmlspecialchars($tx['project_title'] ?? 'N/A') ?></div>
                                         <div class="td-small">Ref: <?= htmlspecialchars($tx['reference_no'] ?? '—') ?></div>
                                     </td>
-                                    <td style="text-transform:capitalize;"><?= htmlspecialchars($tx['type'] ?? '—') ?></td>
+                                    <td><?= ($tx['type'] ?? '') === 'project_details' ? 'Project Details' : htmlspecialchars(ucfirst($tx['type'] ?? '—')) ?></td>
                                     <td class="td-strong" style="color:var(--c-accent);font-family:'Outfit',sans-serif;">&#8369;<?= number_format($tx['amount'], 2) ?></td>
                                     <td>
                                         <span class="badge badge-<?= $ts ?>">
@@ -637,9 +643,13 @@
                     <?php if ($sk_official): ?>
                     <div class="official-row">
                         <div class="official-avatar">
-                            <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-                            </svg>
+                            <?php if (!empty($council_profile['image_path'])): ?>
+                                <img src="/FundSystem/<?= htmlspecialchars(ltrim($council_profile['image_path'], '/'), ENT_QUOTES, 'UTF-8') ?>" alt="SK Council photo">
+                            <?php else: ?>
+                                <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                                </svg>
+                            <?php endif; ?>
                         </div>
                         <div>
                             <p class="official-name"><?= htmlspecialchars($sk_official['full_name']) ?></p>

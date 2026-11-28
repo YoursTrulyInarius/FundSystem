@@ -136,7 +136,7 @@ $base_path = '/FundSystem/';
                             <label for="full_name" class="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
                             <input id="full_name" name="full_name" type="text" required
                                 class="input-field w-full px-3 py-2.5 rounded-lg text-sm font-medium"
-                                placeholder="e.g. Juan Dela Cruz">
+                                placeholder="First Name, Middle Name, Last Name, Suffix (if available)">
                         </div>
                         <div class="form-group opacity-0 transform translate-y-4">
                             <label for="username" class="block text-sm font-medium text-slate-700 mb-1">Username</label>

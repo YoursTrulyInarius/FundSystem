@@ -23,11 +23,8 @@ class FedController {
             }
 
             $textLimits = [
-                'registry_control_no' => 100,
-                'entry_no' => 100,
                 'reference_document_no' => 100,
-                'project_activity' => 255,
-                'compliance_status' => 100
+                'project_activity' => 255
             ];
             $certificateData = [];
             foreach ($textLimits as $field => $maxLength) {
@@ -74,7 +71,7 @@ class FedController {
             try {
                 $db->beginTransaction();
 
-                $transactionQuery = $db->prepare("SELECT t.project_id, sk.barangay_name
+                $transactionQuery = $db->prepare("SELECT t.id, t.project_id, sk.barangay_name
                     FROM transactions t
                     JOIN projects p ON t.project_id = p.id
                     JOIN users sk ON p.user_id = sk.id
@@ -85,6 +82,26 @@ class FedController {
                 if (!$transaction || trim((string) ($transaction['barangay_name'] ?? '')) === '') {
                     throw new Exception('Transaction not found for recording or the SK Council account has no barangay name.');
                 }
+
+                $reviewQuery = $db->prepare("SELECT review_status
+                    FROM certifications
+                    WHERE transaction_id = :transaction_id AND type = 'review'
+                    ORDER BY id DESC
+                    LIMIT 1");
+                $reviewQuery->execute([':transaction_id' => $transaction_id]);
+                $reviewStatus = $reviewQuery->fetchColumn();
+                $complianceStatuses = [
+                    'complete' => 'Complete and in order',
+                    'minor_clarification' => 'Complete but subject to minor clarification'
+                ];
+                if (!is_string($reviewStatus) || !isset($complianceStatuses[$reviewStatus])) {
+                    throw new Exception('A valid LYDO review certificate is required before recording this transaction.');
+                }
+
+                $recordingYear = substr($certificateData['date_recorded'], 0, 4);
+                $certificateData['registry_control_no'] = sprintf('REG-%s-%06d', $recordingYear, (int) $transaction['id']);
+                $certificateData['entry_no'] = sprintf('ENT-%s-%06d', $recordingYear, (int) $transaction['id']);
+                $certificateData['compliance_status'] = $complianceStatuses[$reviewStatus];
 
                 // Update transaction status to 'recorded'
                 $query = "UPDATE transactions SET status = 'recorded', recorded_by = :user_id WHERE id = :id AND status = 'reviewed'";

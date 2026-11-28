@@ -6,10 +6,17 @@ $database = new Database();
 $db = $database->connect();
 $projectModel = new Project($db);
 $canManageProjects = ($_SESSION['role'] ?? '') === 'sk_admin';
+$projectCsrfToken = '';
+if ($canManageProjects) {
+    if (empty($_SESSION['project_csrf_token'])) {
+        $_SESSION['project_csrf_token'] = bin2hex(random_bytes(32));
+    }
+    $projectCsrfToken = $_SESSION['project_csrf_token'];
+}
 $project_status_options = [
-    'planned' => 'Planned',
+    'planned' => 'Plan',
     'ongoing' => 'Ongoing',
-    'completed' => 'Completed'
+    'completed' => 'Complete'
 ];
 
 if ($canManageProjects) {
@@ -31,7 +38,7 @@ if ($canManageProjects) {
     );
 }
 
-$page_title = 'Projects & ABYIP';
+$page_title = 'Project Registry';
 ob_start();
 ?>
 
@@ -43,7 +50,7 @@ ob_start();
     </div>
     <?php if ($canManageProjects): ?>
     <button
-        onclick="document.getElementById('projectModal').classList.remove('hidden')"
+        type="button" id="registerProjectButton"
         class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-sm transition-all flex items-center gap-2">
         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -89,8 +96,11 @@ ob_start();
                 class="bg-slate-50/80 border-b border-slate-200 text-slate-700 uppercase tracking-wider text-xs font-bold">
                 <tr>
                     <th class="px-6 py-5">Project Title</th>
-                    <th class="px-6 py-5">ABYIP Code</th>
+                    <th class="px-6 py-5">Reference Code</th>
                     <th class="px-6 py-5">Budget</th>
+                    <th class="px-6 py-5">Start Date</th>
+                    <th class="px-6 py-5">Finish Date</th>
+                    <th class="px-6 py-5">Contractor</th>
                     <th class="px-6 py-5">Status</th>
                     <th class="px-6 py-5">Registered Date</th>
                     <?php if ($canManageProjects): ?>
@@ -105,6 +115,9 @@ ob_start();
                             <td class="px-6 py-5">
                                 <div class="font-bold text-slate-900 group-hover:text-blue-700 transition-colors">
                                     <?= htmlspecialchars($row['title']) ?></div>
+                                <div class="text-xs text-slate-500 mt-0.5">
+                                    Category: <?= htmlspecialchars(!empty($row['budget_category']) ? $row['budget_category'] : 'Not specified') ?>
+                                </div>
                                 <div class="text-xs text-slate-400 mt-0.5 truncate max-w-xs">
                                     <?= htmlspecialchars($row['description'] ?? 'No description') ?></div>
                             </td>
@@ -112,30 +125,63 @@ ob_start();
                                 <?= htmlspecialchars($row['abyip_code'] ?? 'N/A') ?>
                             </td>
                             <td class="px-6 py-5 font-medium text-slate-700">₱<?= number_format($row['budget'], 2) ?></td>
+                            <td class="px-6 py-5 text-slate-500"><?= !empty($row['start_date']) ? date('M d, Y', strtotime($row['start_date'])) : '—' ?></td>
+                            <td class="px-6 py-5 text-slate-500"><?= !empty($row['finish_date']) ? date('M d, Y', strtotime($row['finish_date'])) : '—' ?></td>
+                            <td class="px-6 py-5 text-slate-500"><?= htmlspecialchars($row['contractor'] ?? '—') ?></td>
                             <td class="px-6 py-5">
                                 <span
                                     class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold tracking-wide capitalize shadow-sm
                                     <?= $row['status'] == 'completed' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : ($row['status'] == 'ongoing' ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-blue-100 text-blue-800 border border-blue-200') ?>">
                                     <span
                                         class="w-1.5 h-1.5 rounded-full mr-1.5 <?= $row['status'] == 'completed' ? 'bg-emerald-500' : ($row['status'] == 'ongoing' ? 'bg-amber-500' : 'bg-blue-500') ?>"></span>
-                                    <?= htmlspecialchars($row['status']) ?>
+                                    <?= htmlspecialchars($project_status_options[$row['status']] ?? $row['status']) ?>
                                 </span>
                             </td>
                             <td class="px-6 py-5 text-slate-500 font-medium">
                                 <?= date('M d, Y', strtotime($row['created_at'])) ?></td>
                             <?php if ($canManageProjects): ?>
-                                <td class="px-6 py-5 text-right">
-                                    <a href="project-view?id=<?= $row['id'] ?>"
-                                        class="inline-flex items-center justify-center px-4 py-2 bg-slate-100 text-slate-700 hover:bg-slate-900 hover:text-white rounded-lg text-xs font-bold transition-all">
+                                <td class="px-6 py-5 text-right whitespace-nowrap">
+                                    <div class="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+                                    <a href="project-view?id=<?= (int) $row['id'] ?>"
+                                        title="Manage project"
+                                        class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500">
+                                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5 12 3l9 7.5M5 9v11h14V9M9 20v-6h6v6" />
+                                        </svg>
                                         Manage
                                     </a>
+                                    <button type="button" data-action="edit-project"
+                                        data-project="<?= htmlspecialchars(json_encode([
+                                            'id' => (int) $row['id'],
+                                            'title' => $row['title'],
+                                            'description' => $row['description'] ?? '',
+                                            'budget' => $row['budget'],
+                                            'budget_category' => $row['budget_category'] ?? '',
+                                            'reference_code' => $row['abyip_code'] ?? ''
+                                        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8') ?>"
+                                        title="Edit project"
+                                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="m16 4 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z" />
+                                        </svg>
+                                        Edit
+                                    </button>
+                                    <button type="button" data-action="delete-project" data-project-id="<?= (int) $row['id'] ?>"
+                                        title="Delete project"
+                                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-red-600 transition-colors hover:border-red-200 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500">
+                                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" />
+                                        </svg>
+                                        Delete
+                                    </button>
+                                    </div>
                                 </td>
                             <?php endif; ?>
                         </tr>
                     <?php endwhile; ?>
                 <?php else: ?>
                     <tr>
-                        <td colspan="<?= $canManageProjects ? 6 : 5 ?>" class="px-6 py-16 text-center">
+                        <td colspan="<?= $canManageProjects ? 9 : 8 ?>" class="px-6 py-16 text-center">
                             <div
                                 class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-slate-100 text-slate-400 mb-4">
                                 <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -181,6 +227,8 @@ ob_start();
                 </div>
 
                 <form id="projectForm" class="space-y-5">
+                    <input type="hidden" name="project_id" value="">
+                    <input type="hidden" name="project_csrf_token" value="<?= htmlspecialchars($projectCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <div>
                         <label class="block text-sm font-bold text-slate-700 mb-1.5">Project Title</label>
                         <input type="text" name="title"
@@ -189,10 +237,10 @@ ob_start();
                     </div>
                     <div class="grid grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-sm font-bold text-slate-700 mb-1.5">ABYIP Reference Code</label>
-                            <input type="text" name="abyip_code"
-                                class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none transition"
-                                placeholder="e.g. ABYIP-2026-01">
+                            <label class="block text-sm font-bold text-slate-700 mb-1.5">Reference Code</label>
+                            <input id="projectReferenceCode" type="text" readonly
+                                class="w-full px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-slate-500 outline-none"
+                                placeholder="Generated automatically when saved">
                         </div>
                         <div>
                             <label class="block text-sm font-bold text-slate-700 mb-1.5">Approved Budget (₱)</label>

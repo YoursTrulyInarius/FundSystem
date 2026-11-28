@@ -24,6 +24,9 @@ CREATE TABLE projects (
     abyip_code VARCHAR(100) NULL,
     budget_category VARCHAR(100) NULL,
     budget DECIMAL(15, 2) NOT NULL,
+    start_date DATE NULL,
+    finish_date DATE NULL,
+    contractor VARCHAR(255) NULL,
     status ENUM('planned', 'ongoing', 'completed') DEFAULT 'planned',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -48,7 +51,7 @@ CREATE TABLE project_milestones (
 CREATE TABLE transactions (
     id INT AUTO_INCREMENT PRIMARY KEY,
     project_id INT NOT NULL,
-    type ENUM('disbursement', 'liquidation', 'roa', 'procurement') NOT NULL,
+    type ENUM('disbursement', 'liquidation', 'roa', 'procurement', 'project_details') NOT NULL,
     amount DECIMAL(15, 2) NOT NULL,
     reference_no VARCHAR(100) NOT NULL,
     status ENUM('pending', 'reviewed', 'recorded', 'returned') DEFAULT 'pending',
@@ -145,6 +148,13 @@ CREATE TABLE barangay_profiles (
     community_benefits TEXT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_barangay_name (barangay_name)
+);
+
+CREATE TABLE sk_council_profiles (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    barangay_name VARCHAR(100) NOT NULL UNIQUE,
+    image_path VARCHAR(255) NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
 -- Insert default LYDO and SK Federation users

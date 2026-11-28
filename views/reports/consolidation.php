@@ -52,7 +52,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     header('Content-Type: text/csv');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     $output = fopen('php://output', 'w');
-    fputcsv($output, ['Barangay', 'Submitter', 'Reporting Period', 'Status', 'Remarks', 'Submitted At']);
+    fputcsv($output, ['Barangay', 'Submitter', 'Reporting Period', 'Status', 'Remarks', 'Submitted At (PHT)']);
     foreach ($reports as $report) {
         fputcsv($output, [
             $report['barangay_name'] ?? '',
@@ -60,7 +60,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             date('F', mktime(0, 0, 0, $report['month'], 10)) . ' ' . $report['year'],
             $report['status'],
             $report['remarks'] ?? '',
-            date('Y-m-d H:i:s', strtotime($report['submitted_at']))
+            date('Y-m-d H:i:s', strtotime($report['submitted_at'])) . ' PHT'
         ]);
     }
     fclose($output);
@@ -180,7 +180,7 @@ ob_start();
                             <td class="px-6 py-4 text-slate-600 max-w-xs">
                                 <?= $report['status'] === 'returned' ? htmlspecialchars($report['remarks'] ?: 'No rejection reason provided.') : '—' ?>
                             </td>
-                            <td class="px-6 py-4 text-xs text-slate-400 font-medium"><?= date('M d, Y', strtotime($report['submitted_at'])) ?></td>
+                            <td class="px-6 py-4 text-xs text-slate-400 font-medium"><?= date('M d, Y h:i A', strtotime($report['submitted_at'])) ?> PHT</td>
                             <td class="px-6 py-4 text-right">
                                 <button type="button" data-mar-details="<?= htmlspecialchars(json_encode($detailsPayload), ENT_QUOTES, 'UTF-8') ?>"
                                     class="inline-flex items-center justify-center px-3 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg text-xs font-bold transition-all">
@@ -193,7 +193,8 @@ ob_start();
                                         'post_activity_reports' => $report['post_activity_reports_path'] ?? null,
                                         'financial_reports' => $report['financial_reports_path'] ?? null,
                                         'other_images' => $formData['other_images'],
-                                        'attachment_labels' => mar_attachment_labels($report)
+                                        'attachment_labels' => mar_attachment_labels($report),
+                                        'lydo_remarks' => $detailsPayload['lydo_remarks']
                                     ]), ENT_QUOTES, 'UTF-8') ?>"
                                     class="inline-flex items-center justify-center px-3 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-900 hover:text-white rounded-lg text-xs font-bold transition-all">
                                     View Documents
@@ -237,19 +238,31 @@ ob_start();
                 <h3 class="text-xl font-bold text-slate-900 tracking-tight mb-4">Submitted MAR Documents</h3>
                 <div class="space-y-3">
                     <div class="flex justify-between items-center p-3 border border-slate-100 rounded-xl bg-slate-50">
-                        <span data-document-label="session_minutes" class="text-sm font-semibold text-slate-700">1. SK Minutes with Attendance and photo documentation</span>
+                        <div class="min-w-0">
+                            <span data-document-label="session_minutes" class="text-sm font-semibold text-slate-700">1. SK Minutes with Attendance and photo documentation</span>
+                            <p data-document-remark="session_minutes" class="hidden mt-1 whitespace-pre-wrap break-words text-xs text-amber-800"></p>
+                        </div>
                         <a id="link_session_minutes" href="#" class="inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">View Document</a>
                     </div>
                     <div class="flex justify-between items-center p-3 border border-slate-100 rounded-xl bg-slate-50">
-                        <span data-document-label="attendance_records" class="text-sm font-semibold text-slate-700">2. SK Resolutions</span>
+                        <div class="min-w-0">
+                            <span data-document-label="attendance_records" class="text-sm font-semibold text-slate-700">2. SK Resolutions</span>
+                            <p data-document-remark="attendance_records" class="hidden mt-1 whitespace-pre-wrap break-words text-xs text-amber-800"></p>
+                        </div>
                         <a id="link_attendance_records" href="#" class="inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">View Document</a>
                     </div>
                     <div class="flex justify-between items-center p-3 border border-slate-100 rounded-xl bg-slate-50">
-                        <span data-document-label="post_activity_reports" class="text-sm font-semibold text-slate-700">3. Post Activity Report with Pictures</span>
+                        <div class="min-w-0">
+                            <span data-document-label="post_activity_reports" class="text-sm font-semibold text-slate-700">3. Post Activity Report with Pictures</span>
+                            <p data-document-remark="post_activity_reports" class="hidden mt-1 whitespace-pre-wrap break-words text-xs text-amber-800"></p>
+                        </div>
                         <a id="link_post_activity" href="#" class="inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">View Document</a>
                     </div>
                     <div class="flex justify-between items-center p-3 border border-slate-100 rounded-xl bg-slate-50">
-                        <span data-document-label="financial_reports" class="text-sm font-semibold text-slate-700">4. Copy of Monthly Utilization Report (with DV)</span>
+                        <div class="min-w-0">
+                            <span data-document-label="financial_reports" class="text-sm font-semibold text-slate-700">4. Copy of Monthly Utilization Report (with DV)</span>
+                            <p data-document-remark="financial_reports" class="hidden mt-1 whitespace-pre-wrap break-words text-xs text-amber-800"></p>
+                        </div>
                         <a id="link_financial_reports" href="#" class="inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">View Document</a>
                     </div>
                     <div id="otherImageDocuments" class="hidden"></div>

@@ -228,7 +228,10 @@
 
 .mar-grid .mar-lydo-cell {
     color: #555;
-    text-align: center;
+    text-align: left;
+    vertical-align: top;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 .mar-row-control {

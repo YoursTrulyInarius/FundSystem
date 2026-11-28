@@ -121,7 +121,10 @@ async function saveLydoRemarks() {
             throw new Error(result.message || 'Unable to save LYDO remarks.');
         }
         payload.lydo_remarks = remarks;
-        status.textContent = 'Remarks saved. The SK Council sees them only if this MAR is rejected.';
+        status.textContent = result.message || 'LYDO remarks saved.';
+        if (result.message && result.message.indexOf('automatically returned') !== -1) {
+            window.setTimeout(() => window.location.reload(), 900);
+        }
     } catch (error) {
         status.textContent = error.message || 'Unable to save LYDO remarks.';
         status.className = 'mr-auto text-xs text-red-700';
@@ -143,7 +146,7 @@ window.openMarDetails = function(payload) {
     }
     if (status) {
         status.textContent = payload.can_edit_remarks
-            ? 'The SK Council sees these remarks only if this MAR is rejected.'
+            ? 'Adding a LYDO remark automatically returns this MAR to the SK Council.'
             : '';
         status.className = 'mr-auto text-xs text-slate-600';
     }
@@ -165,6 +168,9 @@ window.openMarDetails = function(payload) {
     paper.appendChild(header);
 
     paper.appendChild(marElement('h2', 'MONTHLY ACCOMPLISHMENT REPORT', 'mar-title'));
+    if (payload.submitted_at) {
+        paper.appendChild(marElement('p', `Submitted: ${payload.submitted_at}`, 'mar-submitted-at'));
+    }
     const period = marElement('div', undefined, 'mar-period');
     period.appendChild(marElement('p', `MONTH OF ${payload.month ? new Date(2000, payload.month - 1, 1).toLocaleString('en-US', { month: 'long' }) : ''},`));
     period.appendChild(marElement('p', `CALENDAR YEAR ${marText(payload.year)}`));

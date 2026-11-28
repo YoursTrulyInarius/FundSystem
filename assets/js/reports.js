@@ -322,6 +322,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function sendDocumentRequest(action, formData) {
     try {
+        const csrfInput = document.querySelector('#marForm [name="mar_csrf_token"]');
+        if (csrfInput) formData.append('mar_csrf_token', csrfInput.value);
         const response = await fetch(`api/reports/${action}`, {
             method: 'POST',
             body: formData
@@ -357,6 +359,9 @@ window.viewFiles = function(reportId, files, canManage) {
 
     activeReportId = Number(reportId);
     activeFiles = files || {};
+    const attachmentRemarks = activeFiles.lydo_remarks && activeFiles.lydo_remarks.attachments
+        ? activeFiles.lydo_remarks.attachments
+        : {};
     let documentNumber = 0;
     for (const [field, [linkId, defaultTitle]] of Object.entries(documentFields)) {
         documentNumber++;
@@ -365,6 +370,12 @@ window.viewFiles = function(reportId, files, canManage) {
             : defaultTitle;
         const label = document.querySelector(`[data-document-label="${field}"]`);
         if (label) label.textContent = `${documentNumber}. ${title}`;
+        const remark = document.querySelector(`[data-document-remark="${field}"]`);
+        const remarkText = typeof attachmentRemarks[field] === 'string' ? attachmentRemarks[field].trim() : '';
+        if (remark) {
+            remark.textContent = remarkText ? `LYDO remark: ${remarkText}` : '';
+            remark.classList.toggle('hidden', !remarkText);
+        }
         const link = document.getElementById(linkId);
         const path = activeFiles[field];
         link.dataset.documentTitle = title;
@@ -398,30 +409,43 @@ window.viewFiles = function(reportId, files, canManage) {
             ? activeFiles.other_images.filter((path) => typeof path === 'string' &&
                 /^uploads\/mars\/other_image_[a-f0-9]{32}\.(?:jpe?g|png|gif|webp)$/i.test(path))
             : [];
-        if (otherImages.length) {
-            const title = document.createElement('h4');
-            title.className = 'text-sm font-semibold text-slate-700';
-            title.textContent = 'OTHER images';
-            const gallery = document.createElement('div');
-            gallery.className = 'flex flex-wrap gap-3';
-            otherImages.forEach((path, index) => {
-                const link = document.createElement('a');
-                link.href = path;
-                link.target = '_blank';
-                link.rel = 'noopener';
-                link.className = 'flex flex-col items-center gap-1 text-xs text-slate-600';
-                const image = document.createElement('img');
-                image.src = path;
-                image.alt = `OTHER image ${index + 1}`;
-                image.className = 'h-20 w-20 rounded-lg border border-slate-200 object-cover';
-                const label = document.createElement('span');
-                label.textContent = `Image ${index + 1}`;
-                link.append(image, label);
-                gallery.appendChild(link);
-            });
-            otherImageDocuments.append(title, gallery);
+        const otherRemark = typeof attachmentRemarks.other === 'string' ? attachmentRemarks.other.trim() : '';
+        if (otherImages.length || otherRemark) {
+            const details = document.createElement('div');
+            details.className = 'space-y-2';
+            if (otherRemark) {
+                const remark = document.createElement('p');
+                remark.className = 'whitespace-pre-wrap break-words text-xs text-amber-800';
+                remark.textContent = `LYDO remark: ${otherRemark}`;
+                details.appendChild(remark);
+            }
+            if (otherImages.length) {
+                const title = document.createElement('h4');
+                title.className = 'text-sm font-semibold text-slate-700';
+                title.textContent = 'OTHER images';
+                const gallery = document.createElement('div');
+                gallery.className = 'flex flex-wrap gap-3';
+                otherImages.forEach((path, index) => {
+                    const link = document.createElement('a');
+                    link.href = path;
+                    link.target = '_blank';
+                    link.rel = 'noopener';
+                    link.className = 'flex flex-col items-center gap-1 text-xs text-slate-600';
+                    const image = document.createElement('img');
+                    image.src = path;
+                    image.alt = `OTHER image ${index + 1}`;
+                    image.className = 'h-20 w-20 rounded-lg border border-slate-200 object-cover';
+                    const label = document.createElement('span');
+                    label.textContent = `Image ${index + 1}`;
+                    link.append(image, label);
+                    gallery.appendChild(link);
+                });
+                details.append(title, gallery);
+            }
+            otherImageDocuments.appendChild(details);
             otherImageDocuments.classList.remove('hidden');
         } else {
+            otherImageDocuments.replaceChildren();
             otherImageDocuments.classList.add('hidden');
         }
     }

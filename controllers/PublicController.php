@@ -179,6 +179,10 @@ class PublicController {
         $pStmt->execute([':name' => $clean_name]);
         $profile = $pStmt->fetch(PDO::FETCH_ASSOC);
 
+        $councilProfileStmt = $db->prepare('SELECT image_path FROM sk_council_profiles WHERE barangay_name = :name LIMIT 1');
+        $councilProfileStmt->execute([':name' => $clean_name]);
+        $council_profile = $councilProfileStmt->fetch(PDO::FETCH_ASSOC);
+
         // 2. Fetch SK Chairperson
         $uStmt = $db->prepare("SELECT id, full_name, email, barangay_name FROM users WHERE role = 'sk_admin' AND (barangay_name = :name OR barangay_name = :prefixed) LIMIT 1");
         $uStmt->execute([
@@ -223,7 +227,7 @@ class PublicController {
             $certificateStmt = $db->query("SELECT c.id, c.transaction_id, c.type
                 FROM certifications c
                 JOIN transactions t ON c.transaction_id = t.id
-                WHERE c.transaction_id IN ($inIds)
+                WHERE t.project_id IN ($inIds)
                   AND (
                     (c.type = 'review' AND c.review_status IN ('complete', 'minor_clarification') AND t.status IN ('reviewed', 'recorded'))
                     OR (c.type = 'recording' AND t.status = 'recorded')
@@ -391,7 +395,7 @@ class PublicController {
             $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
             $allowed = ['jpg', 'jpeg', 'png', 'webp'];
 
-            if (!in_array($ext, $allowed)) {
+            if (!in_array($ext, $allowed, true)) {
                 echo json_encode(['success' => false, 'message' => 'Invalid file format. Please upload JPG, PNG, or WebP.']);
                 return;
             }
@@ -453,6 +457,80 @@ class PublicController {
             'success' => true,
             'message' => 'Barangay cover photo and profile details updated successfully!',
             'image_path' => $image_path ?? ($existing['image_path'] ?? null)
+        ]);
+    }
+
+    public function updateCouncilProfile() {
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+
+        header('Content-Type: application/json');
+
+        if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'sk_admin') {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Only SK Council members can update the council photo.']);
+            return;
+        }
+
+        $file = $_FILES['photo'] ?? null;
+        if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
+            echo json_encode(['success' => false, 'message' => 'Please select a JPEG photo to upload.']);
+            return;
+        }
+
+        if ($file['size'] > 5 * 1024 * 1024) {
+            echo json_encode(['success' => false, 'message' => 'File too large. Maximum size is 5MB.']);
+            return;
+        }
+
+        $extension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+        $imageInfo = getimagesize($file['tmp_name']);
+        if (!in_array($extension, ['jpg', 'jpeg'], true) || $imageInfo === false || $imageInfo[2] !== IMAGETYPE_JPEG) {
+            echo json_encode(['success' => false, 'message' => 'Invalid file format. Please upload a JPEG image (.jpg or .jpeg).']);
+            return;
+        }
+
+        $database = new Database();
+        $db = $database->connect();
+        $userStmt = $db->prepare('SELECT barangay_name FROM users WHERE id = :id AND role = :role');
+        $userStmt->execute([
+            ':id' => $_SESSION['user_id'],
+            ':role' => 'sk_admin'
+        ]);
+        $user = $userStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$user || empty($user['barangay_name'])) {
+            echo json_encode(['success' => false, 'message' => 'No barangay is assigned to your SK Council account.']);
+            return;
+        }
+
+        $barangayName = trim(str_replace('Barangay ', '', $user['barangay_name']));
+        $uploadDir = 'uploads/sk-councils/';
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0777, true) && !is_dir($uploadDir)) {
+            echo json_encode(['success' => false, 'message' => 'Unable to create the council photo upload directory.']);
+            return;
+        }
+
+        $fileName = 'sk_council_' . (int) $_SESSION['user_id'] . '_' . time() . '.jpg';
+        $targetPath = $uploadDir . $fileName;
+        if (!move_uploaded_file($file['tmp_name'], $targetPath)) {
+            echo json_encode(['success' => false, 'message' => 'Failed to save the uploaded council photo.']);
+            return;
+        }
+
+        $profileStmt = $db->prepare(
+            'INSERT INTO sk_council_profiles (barangay_name, image_path) VALUES (:barangay_name, :image_path)
+             ON DUPLICATE KEY UPDATE image_path = VALUES(image_path)'
+        );
+        $profileStmt->execute([
+            ':barangay_name' => $barangayName,
+            ':image_path' => $targetPath
+        ]);
+
+        echo json_encode([
+            'success' => true,
+            'message' => 'SK Council photo updated successfully.',
+            'image_path' => $targetPath
         ]);
     }
 

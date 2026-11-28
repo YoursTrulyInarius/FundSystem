@@ -199,7 +199,7 @@ The `watch_sk_fund` database includes **23 strategic indexes** designed to optim
 ### Setup Instructions
 
 - For a fresh installation, import `database.sql`; it includes all 23 indexes and the `barangay_profiles.community_benefits` column.
-- For an existing installation, use `http://localhost/FundSystem/setup_indexes.php` to apply missing indexes and the MAR `form_data` column.
+- For an existing installation, use `http://localhost/FundSystem/setup_indexes.php` to apply missing indexes, the MAR `form_data` column, and the `project_details` transaction type.
 
 ---
 

@@ -66,7 +66,7 @@ ob_start();
                                 <?php endif; ?>
                             </td>
                             <td class="px-6 py-4 text-slate-500"><?= $row['status'] === 'returned' ? htmlspecialchars($row['remarks'] ?: 'No rejection reason provided.') : '—' ?></td>
-                            <td class="px-6 py-4 text-slate-500"><?= date('M d, Y', strtotime($row['submitted_at'])) ?></td>
+                            <td class="px-6 py-4 text-slate-500"><?= date('M d, Y h:i A', strtotime($row['submitted_at'])) ?> PHT</td>
                             <td class="px-6 py-4 text-right">
                                 <button type="button" data-mar-details="<?= htmlspecialchars(json_encode($detailsPayload), ENT_QUOTES, 'UTF-8') ?>" class="mr-3 text-accent hover:text-blue-700 font-medium">View Form</button>
                                 <?php if ($row['status'] === 'returned'): ?>
@@ -90,7 +90,8 @@ ob_start();
                                         'post_activity_reports' => $row['post_activity_reports_path'],
                                         'financial_reports' => $row['financial_reports_path'],
                                         'other_images' => $formData['other_images'],
-                                        'attachment_labels' => $attachmentLabels
+                                        'attachment_labels' => $attachmentLabels,
+                                        'lydo_remarks' => $detailsPayload['lydo_remarks']
                                     ]), ENT_QUOTES, 'UTF-8') ?>"
                                     class="text-accent hover:text-blue-700 font-medium focus:outline-none">View Files</button>
                             </td>
@@ -157,7 +158,10 @@ ob_start();
                 
                 <div class="space-y-3">
                     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 p-3 border border-slate-100 rounded-lg bg-slate-50">
-                        <span data-document-label="session_minutes" class="text-sm font-medium text-slate-700">1. SK Minutes with Attendance and photo documentation</span>
+                        <div class="min-w-0">
+                            <span data-document-label="session_minutes" class="text-sm font-medium text-slate-700">1. SK Minutes with Attendance and photo documentation</span>
+                            <p data-document-remark="session_minutes" class="hidden mt-1 whitespace-pre-wrap break-words text-xs text-amber-800"></p>
+                        </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <a id="link_session_minutes" href="#" class="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">View Document</a>
                             <div id="document_controls_session_minutes" class="hidden flex-wrap items-center gap-2">
@@ -168,7 +172,10 @@ ob_start();
                         </div>
                     </div>
                     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 p-3 border border-slate-100 rounded-lg bg-slate-50">
-                        <span data-document-label="attendance_records" class="text-sm font-medium text-slate-700">2. SK Resolutions</span>
+                        <div class="min-w-0">
+                            <span data-document-label="attendance_records" class="text-sm font-medium text-slate-700">2. SK Resolutions</span>
+                            <p data-document-remark="attendance_records" class="hidden mt-1 whitespace-pre-wrap break-words text-xs text-amber-800"></p>
+                        </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <a id="link_attendance_records" href="#" class="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">View Document</a>
                             <div id="document_controls_attendance_records" class="hidden flex-wrap items-center gap-2">
@@ -179,7 +186,10 @@ ob_start();
                         </div>
                     </div>
                     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 p-3 border border-slate-100 rounded-lg bg-slate-50">
-                        <span data-document-label="post_activity_reports" class="text-sm font-medium text-slate-700">3. Post Activity Report with Pictures</span>
+                        <div class="min-w-0">
+                            <span data-document-label="post_activity_reports" class="text-sm font-medium text-slate-700">3. Post Activity Report with Pictures</span>
+                            <p data-document-remark="post_activity_reports" class="hidden mt-1 whitespace-pre-wrap break-words text-xs text-amber-800"></p>
+                        </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <a id="link_post_activity" href="#" class="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">View Document</a>
                             <div id="document_controls_post_activity_reports" class="hidden flex-wrap items-center gap-2">
@@ -190,7 +200,10 @@ ob_start();
                         </div>
                     </div>
                     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 p-3 border border-slate-100 rounded-lg bg-slate-50">
-                        <span data-document-label="financial_reports" class="text-sm font-medium text-slate-700">4. Copy of Monthly Utilization Report (with DV)</span>
+                        <div class="min-w-0">
+                            <span data-document-label="financial_reports" class="text-sm font-medium text-slate-700">4. Copy of Monthly Utilization Report (with DV)</span>
+                            <p data-document-remark="financial_reports" class="hidden mt-1 whitespace-pre-wrap break-words text-xs text-amber-800"></p>
+                        </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <a id="link_financial_reports" href="#" class="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">View Document</a>
                             <div id="document_controls_financial_reports" class="hidden flex-wrap items-center gap-2">

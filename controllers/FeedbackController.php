@@ -86,10 +86,8 @@ class FeedbackController {
                 f.message,
                 f.created_at,
                 p.title as project_title,
-                p.budget,
                 p.status,
-                COALESCE(u.barangay_name, f.barangay_name) as barangay_name,
-                u.full_name as project_owner
+                COALESCE(u.barangay_name, f.barangay_name) as barangay_name
             FROM feedback f
             LEFT JOIN projects p ON f.project_id = p.id
             LEFT JOIN users u ON p.user_id = u.id

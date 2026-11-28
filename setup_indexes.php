@@ -48,6 +48,19 @@ $indexes = [
 $success_count = 0;
 $error_count = 0;
 
+try {
+    $db->exec("CREATE TABLE IF NOT EXISTS sk_council_profiles (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        barangay_name VARCHAR(100) NOT NULL UNIQUE,
+        image_path VARCHAR(255) NOT NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    )");
+    echo "✓ Created or verified sk_council_profiles.<br>";
+} catch (PDOException $e) {
+    $error_count++;
+    echo "✗ Error creating sk_council_profiles: " . htmlspecialchars($e->getMessage()) . "<br>";
+}
+
 // Add structured MAR form data to reports created before the form redesign.
 try {
     $columnStmt = $db->query("SHOW COLUMNS FROM reports LIKE 'form_data'");
@@ -58,6 +71,37 @@ try {
 } catch (PDOException $e) {
     $error_count++;
     echo "✗ Error adding reports.form_data: " . htmlspecialchars($e->getMessage()) . "<br>";
+}
+
+$projectColumns = [
+    'start_date' => 'DATE NULL',
+    'finish_date' => 'DATE NULL',
+    'contractor' => 'VARCHAR(255) NULL'
+];
+foreach ($projectColumns as $column => $definition) {
+    try {
+        $columnStmt = $db->prepare("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'projects' AND COLUMN_NAME = :column");
+        $columnStmt->execute([':column' => $column]);
+        if ((int) $columnStmt->fetchColumn() === 0) {
+            $db->exec("ALTER TABLE projects ADD COLUMN `$column` $definition");
+            echo "✓ Added projects.$column.<br>";
+        }
+    } catch (PDOException $e) {
+        $error_count++;
+        echo "✗ Error adding projects.$column: " . htmlspecialchars($e->getMessage()) . "<br>";
+    }
+}
+
+try {
+    $typeColumnStmt = $db->query("SHOW COLUMNS FROM transactions LIKE 'type'");
+    $typeColumn = $typeColumnStmt->fetch(PDO::FETCH_ASSOC);
+    if ($typeColumn && strpos($typeColumn['Type'], "'project_details'") === false) {
+        $db->exec("ALTER TABLE transactions MODIFY COLUMN type ENUM('disbursement', 'liquidation', 'roa', 'procurement', 'project_details') NOT NULL");
+        echo "✓ Added project_details transaction type.<br>";
+    }
+} catch (PDOException $e) {
+    $error_count++;
+    echo "✗ Error adding project_details transaction type: " . htmlspecialchars($e->getMessage()) . "<br>";
 }
 
 $certificationColumns = [

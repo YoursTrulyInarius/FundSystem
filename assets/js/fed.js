@@ -49,7 +49,15 @@ document.addEventListener('DOMContentLoaded', () => {
             '"': '&quot;',
             "'": '&#39;'
         })[character]);
-        const today = escapeHtml(defaults.today);
+        const todayValue = String(defaults.today || '');
+        const today = escapeHtml(todayValue);
+        const paddedTransactionId = String(id).padStart(6, '0');
+        const updateGeneratedNumbers = () => {
+            const recordedDate = document.querySelector('#fed-recording-certificate-form [name="date_recorded"]').value;
+            const year = recordedDate.slice(0, 4);
+            document.getElementById('fed-registry-control-no').value = `REG-${year}-${paddedTransactionId}`;
+            document.getElementById('fed-entry-no').value = `ENT-${year}-${paddedTransactionId}`;
+        };
 
         Swal.fire({
             width: 600,
@@ -129,14 +137,14 @@ document.addEventListener('DOMContentLoaded', () => {
                                 has been duly entered and recorded in the Official SK Financial Transaction Registry maintained under the LYOFOST SK Fund Program.
                             </p>
                             <p>The following record has been officially registered:</p>
-                            <p class="fed-annex3-field-row"><span class="fed-annex3-field-label">Registry Control No.:</span><input name="registry_control_no" class="fed-annex3-inline-field" type="text" maxlength="100" required aria-label="Registry Control Number"></p>
-                            <p class="fed-annex3-field-row"><span class="fed-annex3-field-label">Entry No.:</span><input name="entry_no" class="fed-annex3-inline-field" type="text" maxlength="100" required aria-label="Entry Number"></p>
+                            <p class="fed-annex3-field-row"><span class="fed-annex3-field-label">Registry Control No.:</span><input id="fed-registry-control-no" class="fed-annex3-inline-field" type="text" readonly value="${escapeHtml(defaults.registryControlNo)}" aria-label="Automatically generated Registry Control Number"></p>
+                            <p class="fed-annex3-field-row"><span class="fed-annex3-field-label">Entry No.:</span><input id="fed-entry-no" class="fed-annex3-inline-field" type="text" readonly value="${escapeHtml(defaults.entryNo)}" aria-label="Automatically generated Entry Number"></p>
                             <p class="fed-annex3-field-row"><span class="fed-annex3-field-label">Reference Document No.:</span><input name="reference_document_no" class="fed-annex3-inline-field" type="text" maxlength="100" required value="${escapeHtml(defaults.referenceNo)}" aria-label="Reference Document Number"></p>
                             <p class="fed-annex3-field-row"><span class="fed-annex3-field-label">Project/Program/Activity:</span><input name="project_activity" class="fed-annex3-inline-field" type="text" maxlength="255" required value="${escapeHtml(defaults.projectActivity)}" aria-label="Project, Program, or Activity"></p>
                             <p class="fed-annex3-field-row"><span class="fed-annex3-field-label">Amount Involved (Php):</span><input name="amount" class="fed-annex3-inline-field" type="number" min="0.01" max="9999999999999.99" step="0.01" required value="${escapeHtml(defaults.amount)}" aria-label="Amount Involved"></p>
                             <p class="fed-annex3-field-row"><span class="fed-annex3-field-label">Date of Transaction:</span><input name="date_of_transaction" class="fed-annex3-inline-field" type="date" required aria-label="Date of Transaction"></p>
                             <p class="fed-annex3-field-row"><span class="fed-annex3-field-label">Date Recorded:</span><input name="date_recorded" class="fed-annex3-inline-field" type="date" required value="${today}" aria-label="Date Recorded"></p>
-                            <p class="fed-annex3-field-row"><span class="fed-annex3-field-label">Compliance Status:</span><input name="compliance_status" class="fed-annex3-inline-field" type="text" maxlength="100" required aria-label="Compliance Status"></p>
+                            <p class="fed-annex3-field-row"><span class="fed-annex3-field-label">Compliance Status:</span><input class="fed-annex3-inline-field" type="text" readonly value="${escapeHtml(defaults.complianceStatus)}" aria-label="Compliance Status from LYDO review"></p>
                             <p class="fed-annex3-disclaimer">This certification confirms only the recording of the transaction in the official registry and does not, by itself, constitute approval, audit clearance, or financial certification of the expenditure.</p>
                             <p class="fed-annex3-issued">Issued this <input name="issue_date" type="date" required value="${today}" class="fed-annex3-inline-field fed-annex3-issue-date" aria-label="Issue Date"> at Ramon Magsaysay, Zamboanga del Sur.</p>
                             <p class="fed-annex3-signed">Signed:</p>
@@ -168,12 +176,17 @@ document.addEventListener('DOMContentLoaded', () => {
             confirmButtonText: 'Issue Recording Certificate',
             cancelButtonText: 'Cancel',
             focusConfirm: false,
+            didOpen: () => {
+                document.querySelector('#fed-recording-certificate-form [name="date_recorded"]')
+                    .addEventListener('change', updateGeneratedNumbers);
+            },
             preConfirm: () => {
                 const form = document.getElementById('fed-recording-certificate-form');
                 if (!form.reportValidity()) {
                     return false;
                 }
                 const formData = new FormData(form);
+                updateGeneratedNumbers();
                 const amount = String(formData.get('amount') || '');
                 if (!/^\d{1,13}(?:\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) {
                     Swal.showValidationMessage('Enter a positive amount with up to two decimal places.');

@@ -109,19 +109,10 @@
                                     <?php endif; ?>
                                 </div>
 
-                                <!-- Project context -->
-                                <div class="grid grid-cols-3 gap-4 text-xs">
-                                    <div>
-                                        <span class="text-slate-500 font-medium">Project Owner</span>
-                                        <p class="text-slate-700 mt-0.5"><?= htmlspecialchars($fb['project_owner'] ?? 'N/A') ?></p>
-                                    </div>
+                                <div class="grid grid-cols-1 gap-4 text-xs">
                                     <div>
                                         <span class="text-slate-500 font-medium">Barangay</span>
                                         <p class="text-slate-700 mt-0.5"><?= htmlspecialchars($fb['barangay_name'] ?? 'N/A') ?></p>
-                                    </div>
-                                    <div>
-                                        <span class="text-slate-500 font-medium">Budget</span>
-                                        <p class="text-slate-700 mt-0.5">₱<?= number_format($fb['budget'] ?? 0, 2) ?></p>
                                     </div>
                                 </div>
                             </div>
