@@ -1,0 +1,4 @@
+Options -Indexes
+<FilesMatch "\.(json|tmp|lock)$">
+    Require all denied
+</FilesMatch>

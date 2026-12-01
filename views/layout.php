@@ -166,13 +166,22 @@ $role_label = ($_SESSION['role'] ?? '') === 'sk_admin'
                 Project Registry
             </a>
             <?php endif; ?>
-            <?php if(isset($_SESSION['role']) && in_array($_SESSION['role'], ['sk_admin', 'lydo', 'sk_fed'])): ?>
-            <a href="transactions" class="flex items-center px-3 py-2 text-sm font-medium rounded-md <?= ($current_route === 'transactions') ? $active_class : $inactive_class ?> mt-1">
-                <svg class="mr-3 h-5 w-5 <?= ($current_route === 'transactions') ? 'text-slate-500' : 'text-slate-400' ?>" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            <?php if (($_SESSION['role'] ?? '') === 'sk_admin' || ($_SESSION['role'] ?? '') === 'sk_fed'): ?>
+            <a href="annual" class="flex items-center px-3 py-2 text-sm font-medium rounded-md <?= ($current_route === 'annual') ? $active_class : $inactive_class ?> mt-1">
+                <svg class="mr-3 h-5 w-5 <?= ($current_route === 'annual') ? 'text-slate-500' : 'text-slate-400' ?>" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V8l-5-5h-3M8 3v5h8V3M8 13h8m-8 4h8"/>
                 </svg>
-                Transaction History
+                Annual
             </a>
+            <?php elseif (($_SESSION['role'] ?? '') === 'lydo'): ?>
+            <a href="lydo-annual" class="flex items-center px-3 py-2 text-sm font-medium rounded-md <?= ($current_route === 'lydo-annual') ? $active_class : $inactive_class ?> mt-1">
+                <svg class="mr-3 h-5 w-5 <?= ($current_route === 'lydo-annual') ? 'text-slate-500' : 'text-slate-400' ?>" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V8l-5-5h-3M8 3v5h8V3M8 13h8m-8 4h8"/>
+                </svg>
+                Annual Tracker
+            </a>
+            <?php endif; ?>
+            <?php if(isset($_SESSION['role']) && in_array($_SESSION['role'], ['sk_admin', 'lydo', 'sk_fed'])): ?>
             <a href="reports" class="flex items-center px-3 py-2 text-sm font-medium rounded-md <?= ($current_route === 'reports') ? $active_class : $inactive_class ?> mt-1">
                 <svg class="mr-3 h-5 w-5 <?= ($current_route === 'reports') ? 'text-slate-500' : 'text-slate-400' ?>" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -184,7 +193,7 @@ $role_label = ($_SESSION['role'] ?? '') === 'sk_admin'
                 <?php endif; ?>
             </a>
             <?php endif; ?>
-            
+
             <!-- SK Council Only Section -->
             <?php if(isset($_SESSION['role']) && $_SESSION['role'] === 'sk_admin'): ?>
             <a href="feedback" class="flex items-center px-3 py-2 text-sm font-medium rounded-md <?= ($current_route === 'feedback') ? $active_class : $inactive_class ?> mt-1">
@@ -218,6 +227,14 @@ $role_label = ($_SESSION['role'] ?? '') === 'sk_admin'
                     <?php endif; } ?>
                 </div>
                 Community Feedback
+            </a>
+            <?php endif; ?>
+            <?php if(isset($_SESSION['role']) && in_array($_SESSION['role'], ['sk_admin', 'lydo', 'sk_fed'], true)): ?>
+            <a href="transactions" class="flex items-center px-3 py-2 text-sm font-medium rounded-md <?= ($current_route === 'transactions') ? $active_class : $inactive_class ?> mt-1">
+                <svg class="mr-3 h-5 w-5 <?= ($current_route === 'transactions') ? 'text-slate-500' : 'text-slate-400' ?>" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                Transaction History
             </a>
             <?php endif; ?>
         </nav>

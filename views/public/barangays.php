@@ -14,7 +14,16 @@
                     <p class="section-sub">Explore barangay projects, community benefits, and fund utilization. Drag or use the arrows to browse.</p>
                 </div>
                 <?php if (!empty($barangayCards)): ?>
-                    <div class="brgy-carousel-controls mt-4 lg:mt-0">
+                    <label class="brgy-search">
+                        <span class="sr-only">Search barangays</span>
+                        <svg width="17" height="17" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" stroke-linejoin="round" d="m20 20-4-4"/></svg>
+                        <input type="search" id="brgySearch" placeholder="Search barangays..." autocomplete="off">
+                    </label>
+                <?php endif; ?>
+            </div>
+            <?php if (!empty($barangayCards)): ?>
+                <div class="brgy-controls-row">
+                    <div class="brgy-carousel-controls" id="brgyCarouselControls">
                         <button id="brgyPrev" class="brgy-nav-btn" aria-label="Previous barangay page" disabled>
                             <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
                         </button>
@@ -24,8 +33,8 @@
                             <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                         </button>
                     </div>
-                <?php endif; ?>
-            </div>
+                </div>
+            <?php endif; ?>
         </div>
 
         <!-- Carousel viewport -->
@@ -37,7 +46,7 @@
                         $burl  = urlencode($bname);
                         $imgPath = $bc['image_path'] ?? null;
                     ?>
-                    <div class="brgy-card" data-brgy-name="<?= htmlspecialchars($bname) ?>"
+                    <div class="brgy-card" data-brgy-name="<?= htmlspecialchars($bc['display_name']) ?>"
                          onclick="window.location.href='public/barangay?name=<?= $burl ?>'">
 
                     <?php if ($imgPath && file_exists($imgPath)): ?>
@@ -83,6 +92,7 @@
                     <?php endforeach; ?>
                 </div>
             </div>
+            <p class="brgy-empty-state" id="brgyNoResults" role="status" hidden>No barangays match your search.</p>
         <?php else: ?>
             <p class="brgy-empty-state" role="status">No barangay profiles are available yet. Profiles will appear here when an SK account or barangay profile is added.</p>
         <?php endif; ?>

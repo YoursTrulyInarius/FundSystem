@@ -265,26 +265,104 @@
         .benefit-title { font-weight: 800; font-size: 0.88rem; color: var(--c-text); margin-bottom: 0.25rem; }
         .benefit-desc { font-size: 0.78rem; color: var(--c-text-muted); line-height: 1.55; }
 
-        /* ════════ Project items ════════ */
-        .project-item {
-            padding: 1.25rem 0; border-bottom: 1px solid var(--c-border-subtle);
-            display: flex; flex-direction: column; gap: 0.6rem;
+        /* ════════ Funded project table ════════ */
+        .project-table-wrap { overflow-x: auto; }
+        .project-table { width: 100%; min-width: 520px; border-collapse: collapse; }
+        .project-table th {
+            padding: 0.75rem 0.9rem;
+            border-bottom: 1px solid var(--c-border);
+            background: #f8fafc;
+            color: var(--c-text-muted);
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-align: left;
+            text-transform: uppercase;
         }
-        .project-item:first-child { padding-top: 0; }
-        .project-item:last-child { border-bottom: none; padding-bottom: 0; }
-        .project-item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; }
-        .project-title { font-weight: 800; color: var(--c-text); font-size: 0.95rem; line-height: 1.35; }
-        .project-budget { font-size: 0.92rem; font-weight: 900; color: var(--c-accent); white-space: nowrap; font-family: 'Outfit', sans-serif; }
-        .project-desc { font-size: 0.82rem; color: var(--c-text-muted); line-height: 1.6; }
+        .project-table td {
+            padding: 0.95rem 0.9rem;
+            border-bottom: 1px solid var(--c-border-subtle);
+            color: var(--c-text-sub);
+            font-size: 0.84rem;
+            vertical-align: middle;
+        }
+        .project-table tbody tr:last-child td { border-bottom: 0; }
+        .project-table-row { cursor: pointer; transition: background 0.15s ease; }
+        .project-table-row:hover { background: #f8fafc; }
+        .project-table-row:focus-visible { outline: 2px solid var(--c-accent); outline-offset: -2px; }
+        .project-table-title { display: block; color: var(--c-text); font-weight: 800; line-height: 1.4; }
+        .project-table-status { display: inline-flex; margin-top: 0.35rem; }
+        .project-table-description { color: var(--c-text-sub); line-height: 1.55; }
+        .project-table-location { display: block; margin-top: 0.3rem; color: var(--c-text-muted); font-size: 0.74rem; }
+        .project-table-action { color: var(--c-accent); font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
 
-        /* ════════ Milestone pills ════════ */
-        .milestone-pills { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.3rem; }
-        .ms-pill {
-            font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
-            padding: 0.22rem 0.6rem; border-radius: 99px; border: 1px solid;
+        .project-details-dialog {
+            width: min(680px, calc(100% - 2rem));
+            max-width: 680px;
+            max-height: min(86vh, 760px);
+            margin: auto;
+            padding: 0;
+            overflow: auto;
+            color: var(--c-text);
+            background: var(--c-surface);
+            border: 1px solid var(--c-border);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 24px 70px rgba(15, 23, 42, 0.24);
         }
-        .ms-pill.done    { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
-        .ms-pill.pending { background: #f8fafc; color: var(--c-text-muted); border-color: var(--c-border); }
+        .project-details-dialog::backdrop { background: rgba(15, 23, 42, 0.62); backdrop-filter: blur(3px); }
+        .project-modal-header {
+            display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+            padding: 1.35rem 1.5rem; border-bottom: 1px solid var(--c-border);
+        }
+        .project-modal-title { font: 800 1.25rem/1.35 'Outfit', sans-serif; color: var(--c-text); }
+        .project-modal-close {
+            display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+            width: 2.25rem; height: 2.25rem; border: 1px solid var(--c-border); border-radius: 0.7rem;
+            color: var(--c-text-muted); background: #fff; cursor: pointer;
+        }
+        .project-modal-close:hover { color: var(--c-text); background: #f8fafc; }
+        .project-modal-body { padding: 1.35rem 1.5rem 1.5rem; }
+        .project-modal-gallery { margin-bottom: 1.25rem; }
+        .project-modal-gallery-frame {
+            position: relative; display: flex; align-items: center; justify-content: center;
+            aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius-sm); background: #0f172a;
+        }
+        .project-modal-gallery-frame img { width: 100%; height: 100%; object-fit: contain; }
+        .project-gallery-control {
+            position: absolute; top: 50%; display: inline-flex; align-items: center; justify-content: center;
+            width: 2.4rem; height: 2.4rem; transform: translateY(-50%);
+            border: 1px solid rgba(255,255,255,0.5); border-radius: 50%;
+            color: #fff; background: rgba(15,23,42,0.65); cursor: pointer;
+        }
+        .project-gallery-control:hover { background: rgba(15,23,42,0.9); }
+        .project-gallery-control:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+        .project-gallery-prev { left: 0.75rem; }
+        .project-gallery-next { right: 0.75rem; }
+        .project-gallery-footer { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.65rem; }
+        .project-gallery-dots { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+        .project-gallery-dot {
+            width: 0.55rem; height: 0.55rem; padding: 0; border: 0; border-radius: 50%;
+            background: #cbd5e1; cursor: pointer;
+        }
+        .project-gallery-dot[aria-current="true"] { background: var(--c-accent); }
+        .project-gallery-counter { color: var(--c-text-muted); font-size: 0.72rem; white-space: nowrap; }
+        .project-modal-description { margin-top: 0.75rem; color: var(--c-text-sub); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .project-modal-details {
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem;
+            margin-top: 1.25rem;
+        }
+        .project-modal-detail { min-width: 0; padding: 0.85rem; border: 1px solid var(--c-border-subtle); border-radius: var(--radius-sm); background: #f8fafc; }
+        .project-modal-detail dt { color: var(--c-text-muted); font-size: 0.65rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+        .project-modal-detail dd { margin-top: 0.25rem; color: var(--c-text); font-size: 0.84rem; font-weight: 600; overflow-wrap: anywhere; }
+        .project-modal-milestones { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--c-border); }
+        .project-modal-milestones h3 { margin-bottom: 0.65rem; font-size: 0.75rem; font-weight: 800; color: var(--c-text); }
+        .project-modal-milestones ul { display: flex; flex-wrap: wrap; gap: 0.45rem; list-style: none; }
+        .project-modal-milestones li { padding: 0.3rem 0.6rem; border: 1px solid var(--c-border); border-radius: 999px; background: #f8fafc; color: var(--c-text-sub); font-size: 0.7rem; font-weight: 700; }
+        @media (max-width: 520px) {
+            .project-table th, .project-table td { padding: 0.75rem 0.65rem; }
+            .project-modal-header, .project-modal-body { padding-right: 1rem; padding-left: 1rem; }
+            .project-modal-details { grid-template-columns: 1fr; gap: 0.65rem; }
+        }
 
         /* ════════ Badges (Light theme matching home.php) ════════ */
         .badge {
@@ -529,38 +607,81 @@
                 <div class="card">
                     <p class="card-title">
                         <span>Funded Projects</span>
-                        <span style="font-size:0.8rem;font-weight:700;color:var(--c-accent);background:var(--c-accent-light);padding:0.25rem 0.65rem;border-radius:99px;border:1px solid var(--c-accent-border);"><?= count($projects) ?> active</span>
+                        <span style="font-size:0.8rem;font-weight:700;color:var(--c-accent);background:var(--c-accent-light);padding:0.25rem 0.65rem;border-radius:99px;border:1px solid var(--c-accent-border);"><?= count($projects) ?> <?= count($projects) === 1 ? 'project' : 'projects' ?></span>
                     </p>
                     <?php if (empty($projects)): ?>
                         <div class="empty-box">No projects registered for this barangay yet.</div>
                     <?php else: ?>
-                        <?php foreach ($projects as $proj):
-                            $ps = $proj['status'] ?? 'pending';
-                            $projectStatusLabel = ['planned' => 'Plan', 'ongoing' => 'Ongoing', 'completed' => 'Complete'][$ps] ?? $ps;
+                        <div class="project-table-wrap">
+                            <table class="project-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Project name</th>
+                                        <th scope="col">Description / location</th>
+                                        <th scope="col">Details</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                <?php foreach ($projects as $proj):
+                                    $projectDescription = is_string($proj['description'] ?? null) ? $proj['description'] : '';
+                                    $ps = is_string($proj['status'] ?? null) ? $proj['status'] : 'planned';
+                                    $safeStatus = in_array($ps, ['planned', 'ongoing', 'completed'], true) ? $ps : 'planned';
+                                    $projectStatusLabel = ['planned' => 'Planned', 'ongoing' => 'Ongoing', 'completed' => 'Completed'][$ps] ?? $ps;
+                                    $projectLocation = 'Barangay ' . $clean_name;
+                                    $projectData = [
+                                        'title' => (string) ($proj['title'] ?? ''),
+                                        'description' => $projectDescription,
+                                        'location' => $projectLocation,
+                                        'status' => $safeStatus,
+                                        'statusLabel' => $projectStatusLabel,
+                                        'budget' => (float) ($proj['budget'] ?? 0),
+                                        'budgetCategory' => (string) ($proj['budget_category'] ?? ''),
+                                        'abyipCode' => (string) ($proj['abyip_code'] ?? ''),
+                                        'startDate' => (string) ($proj['start_date'] ?? ''),
+                                        'finishDate' => (string) ($proj['finish_date'] ?? ''),
+                                        'contractor' => (string) ($proj['contractor'] ?? ''),
+                                        'owner' => (string) ($proj['owner_name'] ?? ''),
+                                        'images' => is_array($proj['images'] ?? null) ? $proj['images'] : [],
+                                        'milestones' => array_map(static function($milestone) {
+                                            return [
+                                                'stage' => (string) ($milestone['stage'] ?? ''),
+                                                'dateAchieved' => (string) ($milestone['date_achieved'] ?? '')
+                                            ];
+                                        }, is_array($proj['milestones'] ?? null) ? $proj['milestones'] : [])
+                                    ];
+                                    $projectJson = json_encode(
+                                        $projectData,
+                                        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE
+                                    );
+                                    if ($projectJson === false) {
+                                        throw new RuntimeException('Unable to prepare project details for the public page.');
+                                    }
                         ?>
-                        <div class="project-item">
-                            <div class="project-item-top">
-                                <span class="badge badge-<?= $ps ?>">
-                                    <span class="badge-dot dot-<?= $ps ?>"></span>
-                                    <?= htmlspecialchars($projectStatusLabel) ?>
-                                </span>
-                                <span class="project-budget">&#8369;<?= number_format($proj['budget'], 2) ?></span>
-                            </div>
-                            <p class="project-title"><?= htmlspecialchars($proj['title']) ?></p>
-                            <?php if (!empty($proj['description'])): ?>
-                                <p class="project-desc"><?= htmlspecialchars(mb_strimwidth($proj['description'], 0, 160, '...')) ?></p>
-                            <?php endif; ?>
-                            <?php if (!empty($proj['milestones'])): ?>
-                                <div class="milestone-pills">
-                                    <?php foreach ($proj['milestones'] as $ms): ?>
-                                        <span class="ms-pill <?= !empty($ms['date_achieved']) ? 'done' : 'pending' ?>">
-                                            <?= htmlspecialchars($ms['stage']) ?>
-                                        </span>
-                                    <?php endforeach; ?>
-                                </div>
-                            <?php endif; ?>
-                        </div>
+                                    <tr class="project-table-row"
+                                        tabindex="0"
+                                        role="button"
+                                        aria-haspopup="dialog"
+                                        aria-label="View details for <?= htmlspecialchars($projectData['title'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
+                                        data-project="<?= htmlspecialchars($projectJson, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+                                        <td>
+                                            <span class="project-table-title"><?= htmlspecialchars($projectData['title'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
+                                            <span class="badge badge-<?= htmlspecialchars($safeStatus, ENT_QUOTES, 'UTF-8') ?> project-table-status">
+                                                <span class="badge-dot dot-<?= htmlspecialchars($safeStatus, ENT_QUOTES, 'UTF-8') ?>"></span>
+                                                <?= htmlspecialchars($projectStatusLabel, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <span class="project-table-description"><?= $projectDescription !== ''
+                                                ? htmlspecialchars(mb_strimwidth($projectDescription, 0, 180, '...'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+                                                : 'No description provided.' ?></span>
+                                            <span class="project-table-location"><?= htmlspecialchars($projectLocation, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
+                                        </td>
+                                        <td><span class="project-table-action">View details &rarr;</span></td>
+                                    </tr>
                         <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
                     <?php endif; ?>
                 </div>
 
@@ -697,6 +818,56 @@
 
     </main>
 
+    <dialog id="projectDetailsDialog" class="project-details-dialog" aria-labelledby="projectModalTitle" aria-describedby="projectModalDescription">
+        <div class="project-modal-header">
+            <div>
+                <p style="font-size:0.68rem;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:var(--c-accent);">Funded project</p>
+                <h2 id="projectModalTitle" class="project-modal-title"></h2>
+            </div>
+            <button type="button" id="projectModalClose" class="project-modal-close" aria-label="Close project details">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/>
+                </svg>
+            </button>
+        </div>
+        <div class="project-modal-body">
+            <section id="projectModalGallery" class="project-modal-gallery" aria-label="Project photos" hidden>
+                <div class="project-modal-gallery-frame">
+                    <img id="projectModalImage" src="" alt="">
+                    <button type="button" id="projectGalleryPrevious" class="project-gallery-control project-gallery-prev" aria-label="Previous project photo">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg>
+                    </button>
+                    <button type="button" id="projectGalleryNext" class="project-gallery-control project-gallery-next" aria-label="Next project photo">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18l6-6-6-6"/></svg>
+                    </button>
+                </div>
+                <div class="project-gallery-footer">
+                    <div id="projectGalleryDots" class="project-gallery-dots" role="group" aria-label="Choose a project photo"></div>
+                    <span id="projectGalleryCounter" class="project-gallery-counter" aria-live="polite"></span>
+                </div>
+            </section>
+            <span id="projectModalStatus" class="badge">
+                <span id="projectModalStatusDot" class="badge-dot"></span>
+                <span id="projectModalStatusLabel"></span>
+            </span>
+            <p id="projectModalDescription" class="project-modal-description"></p>
+            <dl class="project-modal-details">
+                <div class="project-modal-detail"><dt>Location</dt><dd id="projectModalLocation"></dd></div>
+                <div class="project-modal-detail"><dt>Budget</dt><dd id="projectModalBudget"></dd></div>
+                <div class="project-modal-detail"><dt>Budget category</dt><dd id="projectModalCategory"></dd></div>
+                <div class="project-modal-detail"><dt>ABYIP code</dt><dd id="projectModalAbyipCode"></dd></div>
+                <div class="project-modal-detail"><dt>Start date</dt><dd id="projectModalStartDate"></dd></div>
+                <div class="project-modal-detail"><dt>Target finish</dt><dd id="projectModalFinishDate"></dd></div>
+                <div class="project-modal-detail"><dt>Contractor</dt><dd id="projectModalContractor"></dd></div>
+                <div class="project-modal-detail"><dt>Project owner</dt><dd id="projectModalOwner"></dd></div>
+            </dl>
+            <div id="projectModalMilestones" class="project-modal-milestones" hidden>
+                <h3>Project milestones</h3>
+                <ul id="projectModalMilestoneList"></ul>
+            </div>
+        </div>
+    </dialog>
+
     <script>
         // ── Feedback submit ─────────────────────────────
         const feedbackForm = document.getElementById('brgyFeedbackForm');
@@ -744,6 +915,169 @@
             btn.disabled = false;
         });
 
+    </script>
+    <script>
+        (() => {
+            const dialog = document.getElementById('projectDetailsDialog');
+            const closeButton = document.getElementById('projectModalClose');
+            if (!dialog || !closeButton) return;
+            const gallery = document.getElementById('projectModalGallery');
+            const galleryImage = document.getElementById('projectModalImage');
+            const galleryDots = document.getElementById('projectGalleryDots');
+            const galleryCounter = document.getElementById('projectGalleryCounter');
+            const galleryPrevious = document.getElementById('projectGalleryPrevious');
+            const galleryNext = document.getElementById('projectGalleryNext');
+            let projectImages = [];
+            let currentImageIndex = 0;
+            let carouselTimer = null;
+
+            const text = (id, value, fallback = 'Not provided') => {
+                const element = document.getElementById(id);
+                element.textContent = value || fallback;
+            };
+            const stopCarousel = () => {
+                if (carouselTimer !== null) {
+                    window.clearInterval(carouselTimer);
+                    carouselTimer = null;
+                }
+            };
+            const renderGalleryImage = () => {
+                galleryImage.src = '/FundSystem/' + projectImages[currentImageIndex];
+                galleryImage.alt = 'Project photo ' + (currentImageIndex + 1);
+                galleryCounter.textContent = (currentImageIndex + 1) + ' / ' + projectImages.length + ' photos';
+                galleryDots.querySelectorAll('button').forEach((button, index) => {
+                    button.setAttribute('aria-current', index === currentImageIndex ? 'true' : 'false');
+                });
+            };
+            const startCarousel = () => {
+                stopCarousel();
+                if (projectImages.length < 2) return;
+                carouselTimer = window.setInterval(() => {
+                    currentImageIndex = (currentImageIndex + 1) % projectImages.length;
+                    renderGalleryImage();
+                }, 3000);
+            };
+            const showGallery = (images) => {
+                stopCarousel();
+                projectImages = Array.isArray(images)
+                    ? images.filter((path) => typeof path === 'string' && /^uploads\/project-images\/[a-f0-9]{32}\.(?:jpe?g|png|webp)$/i.test(path))
+                    : [];
+                currentImageIndex = 0;
+                galleryDots.replaceChildren();
+                gallery.hidden = projectImages.length === 0;
+                galleryPrevious.hidden = projectImages.length < 2;
+                galleryNext.hidden = projectImages.length < 2;
+
+                if (projectImages.length === 0) {
+                    galleryImage.removeAttribute('src');
+                    galleryImage.alt = '';
+                    galleryCounter.textContent = '';
+                    return;
+                }
+
+                projectImages.forEach((_, index) => {
+                    const dot = document.createElement('button');
+                    dot.type = 'button';
+                    dot.className = 'project-gallery-dot';
+                    dot.setAttribute('aria-label', 'Show project photo ' + (index + 1));
+                    dot.setAttribute('aria-current', index === 0 ? 'true' : 'false');
+                    dot.addEventListener('click', () => {
+                        currentImageIndex = index;
+                        renderGalleryImage();
+                        startCarousel();
+                    });
+                    galleryDots.appendChild(dot);
+                });
+                renderGalleryImage();
+                startCarousel();
+            };
+            const moveGallery = (direction) => {
+                if (projectImages.length < 2) return;
+                currentImageIndex = (currentImageIndex + direction + projectImages.length) % projectImages.length;
+                renderGalleryImage();
+                startCarousel();
+            };
+            const formatDate = (value) => {
+                if (!value) return 'Not provided';
+                const date = new Date(value + 'T00:00:00');
+                return Number.isNaN(date.getTime())
+                    ? value
+                    : new Intl.DateTimeFormat('en-PH', { year: 'numeric', month: 'short', day: 'numeric' }).format(date);
+            };
+            const milestoneLabels = {
+                planning: 'Planning',
+                lydo_approved: 'LYDO approved',
+                sk_fed_approved: 'SK Federation approved',
+                final: 'Final'
+            };
+
+            function openProject(row) {
+                const project = JSON.parse(row.dataset.project);
+                showGallery(project.images);
+                text('projectModalTitle', project.title, 'Project details');
+                text('projectModalDescription', project.description, 'No detailed description provided.');
+                text('projectModalLocation', project.location);
+
+                const budget = Number(project.budget);
+                text(
+                    'projectModalBudget',
+                    Number.isFinite(budget)
+                        ? '₱' + new Intl.NumberFormat('en-PH', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                        }).format(budget)
+                        : '',
+                    'Not provided'
+                );
+                text('projectModalCategory', project.budgetCategory);
+                text('projectModalAbyipCode', project.abyipCode);
+                text('projectModalStartDate', formatDate(project.startDate));
+                text('projectModalFinishDate', formatDate(project.finishDate));
+                text('projectModalContractor', project.contractor);
+                text('projectModalOwner', project.owner);
+
+                const allowedStatuses = ['planned', 'ongoing', 'completed'];
+                const status = allowedStatuses.includes(project.status) ? project.status : 'planned';
+                const statusBadge = document.getElementById('projectModalStatus');
+                const statusDot = document.getElementById('projectModalStatusDot');
+                statusBadge.className = 'badge badge-' + status;
+                statusDot.className = 'badge-dot dot-' + status;
+                text('projectModalStatusLabel', project.statusLabel, 'Planned');
+
+                const milestoneSection = document.getElementById('projectModalMilestones');
+                const milestoneList = document.getElementById('projectModalMilestoneList');
+                milestoneList.replaceChildren();
+                (Array.isArray(project.milestones) ? project.milestones : []).forEach((milestone) => {
+                    if (!milestone || typeof milestone.stage !== 'string' || milestone.stage === '') return;
+                    const item = document.createElement('li');
+                    const label = milestoneLabels[milestone.stage] || milestone.stage;
+                    item.textContent = milestone.dateAchieved
+                        ? label + ' · ' + formatDate(milestone.dateAchieved)
+                        : label;
+                    milestoneList.appendChild(item);
+                });
+                milestoneSection.hidden = milestoneList.childElementCount === 0;
+                dialog.showModal();
+            }
+
+            document.querySelectorAll('.project-table-row').forEach((row) => {
+                row.addEventListener('click', () => openProject(row));
+                row.addEventListener('keydown', (event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        openProject(row);
+                    }
+                });
+            });
+
+            galleryPrevious.addEventListener('click', () => moveGallery(-1));
+            galleryNext.addEventListener('click', () => moveGallery(1));
+            closeButton.addEventListener('click', () => dialog.close());
+            dialog.addEventListener('click', (event) => {
+                if (event.target === dialog) dialog.close();
+            });
+            dialog.addEventListener('close', stopCarousel);
+        })();
     </script>
 
 </body>

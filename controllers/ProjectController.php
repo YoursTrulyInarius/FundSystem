@@ -59,6 +59,84 @@ class ProjectController {
         ];
     }
 
+    private function getProjectImageUploads(&$error) {
+        if (!isset($_FILES['project_images'])) {
+            return [];
+        }
+
+        $files = $_FILES['project_images'];
+        if (!is_array($files) || !is_array($files['name'] ?? null) ||
+            !is_array($files['tmp_name'] ?? null) || !is_array($files['error'] ?? null)) {
+            $error = 'Invalid project image upload.';
+            return null;
+        }
+
+        $allowedTypes = [
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/webp' => 'webp'
+        ];
+        $uploads = [];
+        foreach ($files['error'] as $index => $uploadError) {
+            if ($uploadError === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            if ($uploadError !== UPLOAD_ERR_OK) {
+                $error = 'One of the project photos could not be uploaded. Please try again.';
+                return null;
+            }
+
+            $temporaryPath = $files['tmp_name'][$index] ?? '';
+            if (!is_string($temporaryPath) || !is_uploaded_file($temporaryPath)) {
+                $error = 'One of the selected project photos is invalid.';
+                return null;
+            }
+
+            $fileSize = filesize($temporaryPath);
+            if ($fileSize === false || $fileSize === 0 || $fileSize > 5 * 1024 * 1024) {
+                $error = 'Each project photo must be smaller than or equal to 5 MB.';
+                return null;
+            }
+
+            $fileInfo = new finfo(FILEINFO_MIME_TYPE);
+            $mimeType = $fileInfo->file($temporaryPath);
+            $imageInfo = @getimagesize($temporaryPath);
+            if (!isset($allowedTypes[$mimeType]) || $imageInfo === false ||
+                empty($imageInfo[0]) || empty($imageInfo[1]) || $imageInfo[0] * $imageInfo[1] > 30000000) {
+                $error = 'Project photos must be valid JPEG, PNG, or WebP images.';
+                return null;
+            }
+
+            $uploads[] = [
+                'temporary_path' => $temporaryPath,
+                'extension' => $allowedTypes[$mimeType]
+            ];
+        }
+
+        if (count($uploads) > 5) {
+            $error = 'You can upload a maximum of 5 project photos.';
+            return null;
+        }
+
+        return $uploads;
+    }
+
+    private function removeProjectImageFiles(array $imagePaths) {
+        foreach ($imagePaths as $imagePath) {
+            if (!is_string($imagePath) ||
+                !preg_match('~^uploads/project-images/[a-f0-9]{32}\.(?:jpe?g|png|webp)$~i', $imagePath)) {
+                continue;
+            }
+
+            $fileName = substr($imagePath, strlen('uploads/project-images/'));
+            $absolutePath = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' .
+                DIRECTORY_SEPARATOR . 'project-images' . DIRECTORY_SEPARATOR . $fileName;
+            if (is_file($absolutePath) && !unlink($absolutePath)) {
+                error_log('Unable to remove project image: ' . $absolutePath);
+            }
+        }
+    }
+
     public function create() {
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
@@ -146,6 +224,28 @@ class ProjectController {
             echo json_encode(['success' => false, 'message' => $error !== '' ? $error : 'Invalid project.']);
             return;
         }
+        $imageUploads = $this->getProjectImageUploads($error);
+        if ($imageUploads === null) {
+            echo json_encode(['success' => false, 'message' => $error]);
+            return;
+        }
+        $submittedRemoveImageIds = $_POST['remove_project_image_ids'] ?? [];
+        if (!is_array($submittedRemoveImageIds)) {
+            echo json_encode(['success' => false, 'message' => 'Invalid project photo selection.']);
+            return;
+        }
+        $removeImageIds = [];
+        foreach ($submittedRemoveImageIds as $submittedImageId) {
+            $imageId = filter_var($submittedImageId, FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1]
+            ]);
+            if ($imageId === false) {
+                echo json_encode(['success' => false, 'message' => 'Invalid project photo selection.']);
+                return;
+            }
+            $removeImageIds[] = $imageId;
+        }
+        $removeImageIds = array_values(array_unique($removeImageIds));
 
         $schedule = null;
         if (array_key_exists('start_date', $_POST) || array_key_exists('finish_date', $_POST) || array_key_exists('contractor', $_POST)) {
@@ -186,6 +286,8 @@ class ProjectController {
         }
 
         $db = null;
+        $uploadedImagePaths = [];
+        $removedImagePaths = [];
         try {
             $database = new Database();
             $db = $database->connect();
@@ -199,6 +301,38 @@ class ProjectController {
             if (!$ownedProject) {
                 $db->rollBack();
                 echo json_encode(['success' => false, 'message' => 'Project not found.']);
+                return;
+            }
+            $imageCountStmt = $db->prepare('SELECT COUNT(*) FROM project_images WHERE project_id = :project_id');
+            $imageCountStmt->execute([':project_id' => $projectId]);
+            $existingImageCount = (int) $imageCountStmt->fetchColumn();
+
+            if (!empty($removeImageIds)) {
+                $imagePlaceholders = [];
+                $imageParams = [':project_id' => $projectId];
+                foreach ($removeImageIds as $index => $imageId) {
+                    $placeholder = ':image_id_' . $index;
+                    $imagePlaceholders[] = $placeholder;
+                    $imageParams[$placeholder] = $imageId;
+                }
+                $removeImagesStmt = $db->prepare(
+                    'SELECT id, image_path FROM project_images WHERE project_id = :project_id AND id IN (' .
+                    implode(', ', $imagePlaceholders) . ') FOR UPDATE'
+                );
+                $removeImagesStmt->execute($imageParams);
+                $imagesToRemove = $removeImagesStmt->fetchAll(PDO::FETCH_ASSOC);
+                if (count($imagesToRemove) !== count($removeImageIds)) {
+                    $db->rollBack();
+                    echo json_encode(['success' => false, 'message' => 'One or more selected project photos could not be found.']);
+                    return;
+                }
+                $removedImagePaths = array_column($imagesToRemove, 'image_path');
+            }
+
+            $remainingImageCount = $existingImageCount - count($removeImageIds);
+            if ($remainingImageCount + count($imageUploads) > 5) {
+                $db->rollBack();
+                echo json_encode(['success' => false, 'message' => 'A project can have a maximum of 5 photos, including photos already saved.']);
                 return;
             }
             if ($submitForReview && (!is_string($ownedProject['abyip_code']) || trim($ownedProject['abyip_code']) === '')) {
@@ -221,7 +355,37 @@ class ProjectController {
                 }
             }
 
+            if (!empty($removeImageIds)) {
+                $deleteImagesStmt = $db->prepare(
+                    'DELETE FROM project_images WHERE project_id = :project_id AND id IN (' .
+                    implode(', ', $imagePlaceholders) . ')'
+                );
+                $deleteImagesStmt->execute($imageParams);
+            }
+
+            if (!empty($imageUploads)) {
+                $uploadDirectory = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'project-images';
+                if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0755, true) && !is_dir($uploadDirectory)) {
+                    throw new RuntimeException('The project image directory could not be created.');
+                }
+
+                $imageInsert = $db->prepare('INSERT INTO project_images (project_id, image_path) VALUES (:project_id, :image_path)');
+                foreach ($imageUploads as $imageUpload) {
+                    $fileName = bin2hex(random_bytes(16)) . '.' . $imageUpload['extension'];
+                    $absolutePath = $uploadDirectory . DIRECTORY_SEPARATOR . $fileName;
+                    if (!move_uploaded_file($imageUpload['temporary_path'], $absolutePath)) {
+                        throw new RuntimeException('A project photo could not be saved.');
+                    }
+                    $uploadedImagePaths[] = $absolutePath;
+                    $imageInsert->execute([
+                        ':project_id' => $projectId,
+                        ':image_path' => 'uploads/project-images/' . $fileName
+                    ]);
+                }
+            }
+
             $db->commit();
+            $this->removeProjectImageFiles($removedImagePaths);
             echo json_encode([
                 'success' => true,
                 'message' => $submitForReview
@@ -232,10 +396,15 @@ class ProjectController {
             if ($db instanceof PDO && $db->inTransaction()) {
                 $db->rollBack();
             }
+            foreach ($uploadedImagePaths as $uploadedImagePath) {
+                if (is_file($uploadedImagePath) && !unlink($uploadedImagePath)) {
+                    error_log('Unable to remove project image after a failed save: ' . $uploadedImagePath);
+                }
+            }
             error_log('Project details submission failed: ' . $e->getMessage());
             echo json_encode([
                 'success' => false,
-                'message' => 'Project details and review submission were not saved. Please try again.'
+                'message' => 'Project details, photos, and review submission were not saved. Please try again.'
             ]);
         }
     }
@@ -267,8 +436,12 @@ class ProjectController {
 
         $database = new Database();
         $db = $database->connect();
+        $imageStmt = $db->prepare('SELECT image_path FROM project_images WHERE project_id = :project_id');
+        $imageStmt->execute([':project_id' => $projectId]);
+        $imagePaths = $imageStmt->fetchAll(PDO::FETCH_COLUMN);
         $project = new Project($db);
         if ($project->delete($projectId, $_SESSION['user_id'])) {
+            $this->removeProjectImageFiles($imagePaths);
             echo json_encode(['success' => true, 'message' => 'Project and its associated records were deleted.']);
         } else {
             echo json_encode(['success' => false, 'message' => 'Project not found or could not be deleted.']);

@@ -205,15 +205,23 @@ class PublicController {
         // Fetch milestones
         $project_ids = array_column($projects, 'id');
         $milestones_by_project = [];
+        $images_by_project = [];
         if (!empty($project_ids)) {
             $inIds = implode(',', array_map('intval', $project_ids));
             $mStmt = $db->query("SELECT * FROM project_milestones WHERE project_id IN ($inIds) ORDER BY FIELD(stage, 'planning', 'lydo_approved', 'sk_fed_approved', 'final')");
             while ($m = $mStmt->fetch(PDO::FETCH_ASSOC)) {
                 $milestones_by_project[$m['project_id']][] = $m;
             }
+            $imageStmt = $db->query("SELECT project_id, image_path FROM project_images WHERE project_id IN ($inIds) ORDER BY id");
+            while ($image = $imageStmt->fetch(PDO::FETCH_ASSOC)) {
+                if (preg_match('~^uploads/project-images/[a-f0-9]{32}\.(?:jpe?g|png|webp)$~i', $image['image_path'])) {
+                    $images_by_project[$image['project_id']][] = $image['image_path'];
+                }
+            }
         }
         foreach ($projects as &$p) {
             $p['milestones'] = $milestones_by_project[$p['id']] ?? [];
+            $p['images'] = $images_by_project[$p['id']] ?? [];
         }
         unset($p);
 

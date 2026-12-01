@@ -61,6 +61,32 @@ try {
     echo "✗ Error creating sk_council_profiles: " . htmlspecialchars($e->getMessage()) . "<br>";
 }
 
+try {
+    $db->exec("CREATE TABLE IF NOT EXISTS lydo_annual_records (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        year SMALLINT NOT NULL,
+        barangay_name VARCHAR(100) NOT NULL,
+        resolution_abyip_status VARCHAR(24) NOT NULL DEFAULT '',
+        resolution_cbydp_status VARCHAR(24) NOT NULL DEFAULT '',
+        cbydp_status VARCHAR(24) NOT NULL DEFAULT '',
+        abyip_status VARCHAR(24) NOT NULL DEFAULT '',
+        annual_budget_status VARCHAR(24) NOT NULL DEFAULT '',
+        annex_b_status VARCHAR(24) NOT NULL DEFAULT '',
+        transmittal_status VARCHAR(24) NOT NULL DEFAULT '',
+        annex_e_status VARCHAR(24) NOT NULL DEFAULT '',
+        remarks TEXT NOT NULL,
+        overall_status VARCHAR(24) NOT NULL DEFAULT '',
+        updated_by INT NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_lydo_annual_year_barangay (year, barangay_name),
+        FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+    )");
+    echo "✓ Created or verified lydo_annual_records.<br>";
+} catch (PDOException $e) {
+    $error_count++;
+    echo "✗ Error creating lydo_annual_records: " . htmlspecialchars($e->getMessage()) . "<br>";
+}
+
 // Add structured MAR form data to reports created before the form redesign.
 try {
     $columnStmt = $db->query("SHOW COLUMNS FROM reports LIKE 'form_data'");
@@ -90,6 +116,21 @@ foreach ($projectColumns as $column => $definition) {
         $error_count++;
         echo "✗ Error adding projects.$column: " . htmlspecialchars($e->getMessage()) . "<br>";
     }
+}
+
+try {
+    $db->exec("CREATE TABLE IF NOT EXISTS project_images (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        project_id INT NOT NULL,
+        image_path VARCHAR(255) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+        INDEX idx_project_id (project_id)
+    )");
+    echo "✓ Created or verified project_images.<br>";
+} catch (PDOException $e) {
+    $error_count++;
+    echo "✗ Error creating project_images: " . htmlspecialchars($e->getMessage()) . "<br>";
 }
 
 try {

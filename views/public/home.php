@@ -1020,6 +1020,43 @@
         .brgy-section .section-sub {
             color: #64748b;
         }
+        .brgy-search {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            width: min(100%, 360px);
+            flex-shrink: 0;
+            margin-top: 1rem;
+            padding: 0.7rem 0.9rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 0.75rem;
+            background: #ffffff;
+            color: #64748b;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        }
+        .brgy-search:focus-within {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+        .brgy-search input {
+            width: 100%;
+            border: 0;
+            outline: 0;
+            background: transparent;
+            color: #0f172a;
+            font: inherit;
+            font-size: 0.9rem;
+        }
+        .brgy-search input::placeholder { color: #94a3b8; }
+        .brgy-controls-row {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 1rem;
+        }
+        @media (min-width: 1024px) {
+            .brgy-section .section-header-row { align-items: center; }
+            .brgy-section .brgy-search { align-self: center; margin-top: 0; }
+        }
 
         .brgy-carousel-viewport {
             overflow: hidden;
@@ -2073,11 +2110,15 @@
                 const nextBtn   = document.getElementById('brgyNext');
                 const dotsEl    = document.getElementById('brgyDots');
                 const counterEl = document.getElementById('brgyCounter');
+                const searchInput = document.getElementById('brgySearch');
+                const noResults = document.getElementById('brgyNoResults');
+                const controls = document.getElementById('brgyCarouselControls');
 
                 if (!viewport || !track) return;
 
-                const cards = Array.from(track.querySelectorAll('.brgy-card'));
-                const total = cards.length;
+                const allCards = Array.from(track.querySelectorAll('.brgy-card'));
+                let cards = allCards;
+                let total = cards.length;
                 if (!total) return;
 
                 let current = 0;
@@ -2088,7 +2129,7 @@
                     const trackStyle = getComputedStyle(track);
                     const gap = parseFloat(trackStyle.gap) || 0;
                     const padding = (parseFloat(trackStyle.paddingLeft) || 0) + (parseFloat(trackStyle.paddingRight) || 0);
-                    const cardWidth = cards[0].getBoundingClientRect().width;
+                    const cardWidth = cards.length ? cards[0].getBoundingClientRect().width : 0;
                     const availableWidth = Math.max(0, viewport.clientWidth - padding);
                     const visible = cardWidth > 0
                         ? Math.max(1, Math.min(total, Math.floor((availableWidth + gap + 1) / (cardWidth + gap))))
@@ -2125,7 +2166,7 @@
                     clearInterval(autoplayTimer);
                     autoplayTimer = null;
 
-                    if (document.hidden || isDragging || total <= layout().visible) {
+                    if (!total || document.hidden || isDragging || total <= layout().visible) {
                         return;
                     }
 
@@ -2136,6 +2177,7 @@
 
                 function buildDots() {
                     dotsEl.innerHTML = '';
+                    if (!total) return;
                     const starts = pageStarts();
                     for (let i = 0; i < starts.length; i++) {
                         const d = document.createElement('button');
@@ -2152,6 +2194,14 @@
                 function pageCount() { return pageStarts().length; }
 
                 function updateUI() {
+                    if (!total) {
+                        track.style.transform = 'translateX(0)';
+                        counterEl.textContent = '0 / 0';
+                        prevBtn.disabled = true;
+                        nextBtn.disabled = true;
+                        return;
+                    }
+
                     const { gap, cardWidth, visible, maxIndex } = layout();
                     current = Math.max(0, Math.min(current, maxIndex));
                     const offset = current * (cardWidth + gap);
@@ -2178,6 +2228,25 @@
                 function goToPage(pg) {
                     const starts = pageStarts();
                     goToCard(starts[Math.max(0, Math.min(pg, starts.length - 1))]);
+                }
+
+                if (searchInput) {
+                    searchInput.addEventListener('input', () => {
+                        const query = searchInput.value.trim().toLowerCase();
+                        cards = allCards.filter(card => {
+                            const matches = card.dataset.brgyName.toLowerCase().includes(query);
+                            card.style.display = matches ? '' : 'none';
+                            return matches;
+                        });
+                        total = cards.length;
+                        current = 0;
+                        viewport.style.display = total ? '' : 'none';
+                        noResults.hidden = total !== 0;
+                        controls.style.display = total ? '' : 'none';
+                        buildDots();
+                        updateUI();
+                        updateAutoplay();
+                    });
                 }
 
                 prevBtn.addEventListener('click', () => {

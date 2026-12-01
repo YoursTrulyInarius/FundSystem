@@ -228,6 +228,48 @@ switch ($route) {
         }
         break;
 
+    case 'annual':
+        if (($_SESSION['role'] ?? '') === 'sk_fed') {
+            require 'controllers/LYDOAnnualController.php';
+            $annual = new LYDOAnnualController();
+            $annual->federationIndex();
+        } else {
+            require 'controllers/AnnualController.php';
+            $annual = new AnnualController();
+            $annual->index();
+        }
+        break;
+
+    case 'lydo-annual':
+        require 'controllers/LYDOAnnualController.php';
+        $lydoAnnual = new LYDOAnnualController();
+        $lydoAnnual->index();
+        break;
+
+    case 'api/lydo/annual/save':
+        require 'controllers/LYDOAnnualController.php';
+        $lydoAnnual = new LYDOAnnualController();
+        $lydoAnnual->save();
+        break;
+
+    case 'api/annual/create_folder':
+        require 'controllers/AnnualController.php';
+        $annual = new AnnualController();
+        $annual->createFolder();
+        break;
+
+    case 'api/annual/rename_folder':
+        require 'controllers/AnnualController.php';
+        $annual = new AnnualController();
+        $annual->renameFolder();
+        break;
+
+    case 'api/annual/save':
+        require 'controllers/AnnualController.php';
+        $annual = new AnnualController();
+        $annual->saveForm();
+        break;
+
     case 'feedback':
         if (!isset($_SESSION['user_id']) || !isset($_SESSION['role']) || $_SESSION['role'] !== 'sk_admin') {
             header("Location: " . $base_path . "dashboard");

@@ -24,6 +24,9 @@ if (!$project) {
     echo "Project not found or access denied.";
     exit;
 }
+$projectImageStmt = $db->prepare('SELECT id, image_path FROM project_images WHERE project_id = :project_id ORDER BY id');
+$projectImageStmt->execute([':project_id' => $project_id]);
+$projectImages = $projectImageStmt->fetchAll(PDO::FETCH_ASSOC);
 if (empty($_SESSION['project_csrf_token'])) {
     $_SESSION['project_csrf_token'] = bin2hex(random_bytes(32));
 }
@@ -290,7 +293,7 @@ ob_start();
                     <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
-            <form id="projectDetailsForm" class="px-6 py-5 space-y-5">
+            <form id="projectDetailsForm" class="px-6 py-5 space-y-5" enctype="multipart/form-data">
                 <input type="hidden" name="project_id" value="<?= (int) $project['id'] ?>">
                 <input type="hidden" name="project_csrf_token" value="<?= htmlspecialchars($projectCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <div>
@@ -334,6 +337,33 @@ ob_start();
                 <div>
                     <label for="projectDescription" class="block text-sm font-semibold text-slate-700 mb-1.5">Description / Alignment with ABYIP</label>
                     <textarea id="projectDescription" name="description" rows="3" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none resize-y"><?= htmlspecialchars($project['description'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
+                </div>
+                <div>
+                    <label for="projectImagesInput" class="block text-sm font-semibold text-slate-700 mb-1.5">Project Photos</label>
+                    <p class="mb-3 text-xs leading-relaxed text-slate-500">Optional: add up to 5 JPEG, PNG, or WebP images. Photos appear in the public project details carousel and rotate every 3 seconds. Each image must be 5 MB or smaller.</p>
+                    <?php if (!empty($projectImages)): ?>
+                        <div class="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                            <?php foreach ($projectImages as $imageIndex => $image): ?>
+                                <?php if (preg_match('~^uploads/project-images/[a-f0-9]{32}\.(?:jpe?g|png|webp)$~i', $image['image_path'])): ?>
+                                    <figure class="overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                                        <img src="/FundSystem/<?= htmlspecialchars($image['image_path'], ENT_QUOTES, 'UTF-8') ?>" alt="Current project photo <?= (int) $imageIndex + 1 ?>" class="h-28 w-full object-cover">
+                                        <figcaption class="flex items-center justify-between gap-2 px-2 py-1 text-xs text-slate-500">
+                                            <span>Photo <?= (int) $imageIndex + 1 ?></span>
+                                            <label class="inline-flex items-center gap-1">
+                                                <input type="checkbox" name="remove_project_image_ids[]" value="<?= (int) $image['id'] ?>" data-remove-project-image class="rounded border-slate-300 text-red-600">
+                                                Remove
+                                            </label>
+                                        </figcaption>
+                                    </figure>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php else: ?>
+                        <p class="mb-3 text-xs text-slate-500">No project photos uploaded yet.</p>
+                    <?php endif; ?>
+                    <input id="projectImagesInput" name="project_images[]" type="file" accept="image/jpeg,image/png,image/webp" multiple data-existing-count="<?= count($projectImages) ?>" class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:font-semibold hover:file:bg-slate-200">
+                    <p id="projectImagesStatus" class="mt-2 text-xs text-slate-500" aria-live="polite"></p>
+                    <div id="projectImagesPreview" class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Selected project photos"></div>
                 </div>
             </form>
             <div class="bg-slate-50 px-6 py-4 border-t border-slate-100 flex justify-end gap-3">

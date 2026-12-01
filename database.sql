@@ -35,6 +35,15 @@ CREATE TABLE projects (
     INDEX idx_created_at (created_at)
 );
 
+CREATE TABLE project_images (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    project_id INT NOT NULL,
+    image_path VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+    INDEX idx_project_id (project_id)
+);
+
 CREATE TABLE project_milestones (
     id INT AUTO_INCREMENT PRIMARY KEY,
     project_id INT NOT NULL,
@@ -155,6 +164,26 @@ CREATE TABLE sk_council_profiles (
     barangay_name VARCHAR(100) NOT NULL UNIQUE,
     image_path VARCHAR(255) NOT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE lydo_annual_records (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    year SMALLINT NOT NULL,
+    barangay_name VARCHAR(100) NOT NULL,
+    resolution_abyip_status VARCHAR(24) NOT NULL DEFAULT '',
+    resolution_cbydp_status VARCHAR(24) NOT NULL DEFAULT '',
+    cbydp_status VARCHAR(24) NOT NULL DEFAULT '',
+    abyip_status VARCHAR(24) NOT NULL DEFAULT '',
+    annual_budget_status VARCHAR(24) NOT NULL DEFAULT '',
+    annex_b_status VARCHAR(24) NOT NULL DEFAULT '',
+    transmittal_status VARCHAR(24) NOT NULL DEFAULT '',
+    annex_e_status VARCHAR(24) NOT NULL DEFAULT '',
+    remarks TEXT NOT NULL,
+    overall_status VARCHAR(24) NOT NULL DEFAULT '',
+    updated_by INT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_lydo_annual_year_barangay (year, barangay_name),
+    FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
 );
 
 -- Insert default LYDO and SK Federation users
