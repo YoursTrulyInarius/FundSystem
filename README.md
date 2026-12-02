@@ -6,18 +6,11 @@
 
 ---
 
-## 📝 To Do Next
-
-- [ ] **Complete annual ABYIP details** – Capture and present the program year, approved annual budget, priority categories, and projects funded from those allocations.
-- [ ] **Revamp the public project views** – Redesign the public project listing and detail pages to make project information, budgets, progress, milestones, and recorded transactions easier to understand on desktop and mobile.
-
----
-
 ## 📖 Overview
 
 The **Web-Based SK Fund Monitoring and Transparency Management System** is a comprehensive, role-based digital platform designed to automate and digitalize the entire lifecycle of Sangguniang Kabataan (SK) fund management, compliance review, official recording, public disclosure, and community engagement across constituent barangays in the Municipality of Ramon Magsaysay, Zamboanga del Sur.
 
-Mandated under Republic Act No. 10742 (*SK Reform Act of 2015*) and the local Municipal SK Fund Ordinance, the system replaces vulnerable paper-based logbooks and fragmented document routing with a secure, traceable, auditable digital environment. The platform integrates **13 core functional requirements** and **9 non-functional requirements** to support the complete SK fund governance workflow—from project registration through compliance review, official recording, quarterly reporting, and citizen-facing transparency.
+Mandated under Republic Act No. 10742 (*SK Reform Act of 2015*) and the local Municipal SK Fund Ordinance, the system replaces vulnerable paper-based logbooks and fragmented document routing with a secure, traceable, auditable digital environment. It supports the SK fund governance workflow—from project registration and annual submissions through compliance review, official recording, quarterly reporting, and citizen-facing transparency.
 
 **Key Innovation**: An integrated **Community Feedback System** allows citizens to submit anonymous feedback and concerns about SK-funded projects directly through the public transparency portal, creating a channel for grassroots accountability that SK Councils can review, manage, and act upon.
 
@@ -27,9 +20,18 @@ The project uses **Semantic Versioning** (`MAJOR.MINOR.PATCH`): major versions i
 
 | Version | Date | Release summary |
 | --- | --- | --- |
-| `2.4.0` | 2026-11-29 | Current release: enhanced project management and public project details, reporting and review workflows, and SK Council profile management. |
+| Unreleased | — | Annual submissions and LYDO review, more flexible MAR submissions, and project registry improvements. |
+| `2.4.0` | 2026-11-29 | Enhanced project management and public project details, reporting and review workflows, and SK Council profile management. |
 | `2.3.0` | 2026-11-23 | Expanded MAR and certification workflows, public certificate transparency, feedback controls, and a shared municipal design system. |
 | `2.2.2` | 2026-11-19 | Database-driven barangay directory, per-barangay SK Council registration, responsive fixes, and dashboard filters. |
+
+### Unreleased
+
+- **Annual submissions:** Let SK Councils create year-based folders and upload the requested annual files and photos. Photo attachments are limited to five per document and open in a preview modal.
+- **LYDO annual review:** Show every barangay's uploaded annual attachment, mark uploads as present or missing, record remarks, and set document and overall statuses to Complied, With Correction, or Lacking. A sidebar badge flags barangays with annual uploads awaiting review. The tracker defaults to the current year.
+- **MAR submissions:** Allow submission without registered projects or uploaded attachments.
+- **Project registry:** Capture start date, finish date, and contractor during registration, and allow supporting documents in Project Details.
+- **Council interface:** Hide the barangay name from the Council's own annual upload view and keep Annual navigation styling consistent.
 
 ### `2.4.0` — 2026-11-29
 
@@ -65,10 +67,11 @@ The project uses **Semantic Versioning** (`MAJOR.MINOR.PATCH`): major versions i
 
 - **User Management** – Allows one SK Council account per barangay through public registration and authenticated SK Council members to create and manage accounts for SK Barangay Councils, LYDO personnel, and SK Federation officers.
 - **User Authentication** – Allows authorized users to securely access the system using their assigned user accounts and role-based credentials.
-- **Project Registry and Profiling** – Allows SK Barangay Councils to register and manage SK-funded projects based on the approved Annual Barangay Youth Investment Program (ABYIP) and budget.
+- **Project Registry and Profiling** – Allows SK Barangay Councils to register and manage SK-funded projects, including start and finish dates and contractor details. Project Details can include an optional supporting document.
+- **Annual Document Uploads and Review** – Allows SK Councils to create year-based folders and submit annual documents and photos. LYDO can review each barangay's uploaded files, add remarks, and set document and overall compliance statuses; a sidebar notification highlights uploads awaiting review.
 - **Milestone and Progress Tracking** – Allows SK Barangay Councils to record and monitor the progress of projects from planning to completion.
 - **Financial Transaction Management** – Allows SK Barangay Councils to record financial transactions and upload supporting documents related to SK-funded projects. Transaction history can be filtered by status or barangay, with data scoped to the user's role and barangay.
-- **Monthly Accomplishment Report (MAR) Submission** – Allows SK Barangay Councils to complete the structured Annex 4 report and submit its required supporting documents to LYDO by the 10th day of the succeeding month, unless otherwise prescribed by law or municipal policy. Form data is validated before submission.
+- **Monthly Accomplishment Report (MAR) Submission** – Allows SK Barangay Councils to complete and submit the structured Annex 4 report to LYDO by the 10th day of the succeeding month, unless otherwise prescribed by law or municipal policy. Supporting attachments and registered projects are optional.
 - **Compliance and Completeness Review** – Allows LYDO personnel to review submitted reports and supporting documents, issue a review outcome, and add per-row remarks when corrections are needed.
 - **Deficiency Notification** – Allows LYDO personnel to return incomplete or non-compliant submissions with a required reason so SK Barangay Councils can correct and resubmit them.
 - **SK Federation Approval** – Allows the SK Federation to approve or reject only submissions already reviewed by LYDO; rejection requires a reason, and submitted transaction/report details remain read-only.
@@ -214,7 +217,7 @@ The `watch_sk_fund` database includes **23 strategic indexes** designed to optim
 ### Setup Instructions
 
 - For a fresh installation, import `database.sql`; it includes all 23 indexes and the `barangay_profiles.community_benefits` column.
-- For an existing installation, use `http://localhost/FundSystem/setup_indexes.php` to apply missing indexes, the MAR `form_data` column, and the `project_details` transaction type.
+- For an existing installation, use `http://localhost/FundSystem/setup_indexes.php` to apply missing indexes, create the annual review table, and apply supported MAR, project-details, and project-scheduling schema changes.
 
 ---
 
@@ -231,9 +234,11 @@ The system enforces strict Separation of Duties across 4 active user role catego
   - **Recent Projects List**: Quick view of the 5 most recently created or updated projects
 * **Core Functionalities**:
   - **Project Registry & ABYIP Profiling**: Register and manage SK projects linked directly to their approved Annual Barangay Youth Investment Program (ABYIP) reference codes. Categorize by budget category (Equitable Access to Education, Environmental Protection, Climate Change Adaptation, Youth Employment & Livelihood, Health & Anti-Drug Abuse, Sports Development, or Capability Building).
+  - **Project Registration Details**: Enter the project's description, start date, finish date, and contractor when registering it. Attach an optional supporting document from Project Details.
+  - **Annual Document Uploads**: Create annual folders and upload the requested plan and budget files or photos. Photo submissions allow up to five images per document; uploaded images open in a modal preview. LYDO remarks are displayed read-only to the Council.
   - **Milestone & Progress Tracking**: Track physical project execution across Planning → LYDO Approved → SK Federation Approved → Final stages with status updates and date markers.
   - **Financial Transaction Encoding**: Encode and upload financial records including ROA (Request for Obligation of Allotment), Disbursement Vouchers (DV), Procurement Documents, and Liquidation Reports with required file attachments for audit trail.
-  - **MAR Submission Module**: Complete the Annex 4 Monthly Accomplishment Report (council sessions, activities, resolutions, and signatories) and attach the four required documents before submitting to LYDO by the 10th day of the succeeding month, unless otherwise prescribed by law or municipal policy. The form validates non-negative counts and amounts, dates, complete activity rows, and supported text characters. Only LYDO can edit per-row remarks; SK Council members see those remarks only when a MAR is rejected and returned.
+  - **MAR Submission Module**: Complete the Annex 4 Monthly Accomplishment Report (council sessions, activities, resolutions, and signatories) and submit it to LYDO by the 10th day of the succeeding month, unless otherwise prescribed by law or municipal policy. Project records and attachments are optional; entered data is validated. Only LYDO can edit per-row remarks; SK Council members see those remarks only when a MAR is rejected and returned.
   - **Status Monitoring**: View transaction and report status progression from pending → reviewed → recorded to ensure timely compliance.
 
 ### 2. 📋 Local Youth Development Office (LYDO) Dashboard (`lydo`)
@@ -245,11 +250,11 @@ The system enforces strict Separation of Duties across 4 active user role catego
   - **Pending MARs Queue**: Filterable list of barangay-submitted MARs with submission dates and barangay names, with a sidebar dot when review is needed
   - **Pending Transactions Queue**: List of financial transactions waiting for completeness and rule-based validation
 * **Core Functionalities**:
+  - **Annual Submission Tracker**: Review each barangay's uploaded annual files and photos, open attachment previews, add remarks, and set document and overall statuses to Complied, With Correction, or Lacking. A sidebar badge flags barangays with annual uploads awaiting review.
   - **Compliance & Completeness Review**: Validate incoming MAR submissions and transaction documents against approved ABYIP budgets, Commission on Audit (COA) rules, and municipal ordinance requirements. Check for missing attachments, correct amounts, and proper references.
   - **Deficiency Flagging & Routing**: Add per-row correction remarks for rejected MARs; comments are cleared on approval. Reject with a required reason so the SK Council can correct the noted parts and resubmit.
   - **Barangay Compliance Status Tracker**: Monitor submission timeliness, compliance rates, and common deficiency patterns across all constituent barangays in real-time dashboards.
   - **Approval & Endorsement**: Issue digital *Certifications of Review Completeness* for compliant submissions, marking them as "reviewed" and ready for SK Federation recording.
-  - **Batch Processing**: Manage high-volume MARs and transactions with queue prioritization and bulk action capabilities during month-end deadline periods.
 
 ### 3. 🏛️ Municipal SK Federation Dashboard (`sk_fed`)
 * **Target Users**: SK Federation Officers, Municipal Archivists, and Central Records Administrators.
@@ -259,6 +264,7 @@ The system enforces strict Separation of Duties across 4 active user role catego
   - **Recorded Transactions**: Count of financial transactions officially inscribed in the SK Fund registry
   - **Queue of Reviewed Items**: List of LYDO-approved MARs ready for final approval, with the option to reject and provide a reason; rejected MARs are excluded and a sidebar dot marks pending final approvals
 * **Core Functionalities**:
+  - **Annual Submission Tracker**: View barangay annual files, photos, remarks, and compliance statuses in read-only mode.
   - **Digital SK Fund Registry**: Officially record LYDO-approved financial transactions into the municipal ledger, capturing barangay name, transaction date, nature of expenditure, amount in Philippine Pesos, unique reference number, and compliance remarks for permanent archival.
   - **Auto-Certification Generation**: Generate and issue digital *Certifications of Recording* with unique reference numbers and timestamps to confirm official municipal ledger entry for archival purposes.
   - **Report Consolidation Module**: Aggregate and merge barangay-level MAR submissions into a municipal-wide compliance dataset; consolidate spending patterns and fund utilization rates.
@@ -328,9 +334,10 @@ The system has three authenticated roles with separate responsibilities. SK Coun
 
 ```mermaid
 flowchart TD
-    SK["SK Council<br/>Create projects, transactions, and MARs"]
+    SK["SK Council<br/>Create projects, transactions, MARs, and annual submissions"]
     SUBMIT["Submit transaction / MAR<br/>Status: Pending"]
     LYDO["LYDO<br/>Review completeness and compliance"]
+    ANNUAL["LYDO annual tracker<br/>Review files, add remarks, set compliance"]
     DECISION{"LYDO decision"}
     RETURN["Return with remarks<br/>SK Council corrects and resubmits"]
     REVIEWED["Approve review<br/>Status: Reviewed"]
@@ -342,6 +349,7 @@ flowchart TD
     ADMIN["SK Council reviews community feedback"]
 
     SK --> SUBMIT --> LYDO --> DECISION
+    SK --> ANNUAL
     DECISION -- Return --> RETURN --> SK
     DECISION -- Approve --> REVIEWED --> FED --> RECORDED
     RECORDED --> REPORTS
@@ -353,9 +361,9 @@ flowchart TD
 
 | Role | Main responsibilities |
 | --- | --- |
-| `sk_admin` | Manage barangay projects, submit transactions and MARs, update project milestones, and manage community feedback. |
-| `lydo` | Review pending transactions and MARs, edit per-row correction remarks for rejected MARs, approve without remarks, or reject MARs with a required reason. |
-| `sk_fed` | Approve LYDO-reviewed MARs or reject with a required reason; issue transaction recording certification and view consolidated reports. LYDO remarks are read-only and appear for SK Council only on returned MARs. |
+| `sk_admin` | Manage projects, transactions, MARs, and annual document uploads; update project milestones and community feedback. MAR submissions do not require project records or attachments. |
+| `lydo` | Review annual uploads, set compliance statuses and remarks, and review pending transactions and MARs. Returned MARs can include per-row remarks and a required reason. |
+| `sk_fed` | View annual uploads and review details in read-only mode; approve LYDO-reviewed MARs or reject with a required reason; issue transaction recording certification and view consolidated reports. |
 | Public | Browse public barangay and project information and submit community feedback without signing in. |
 
 ---
@@ -411,12 +419,13 @@ The application URL is `http://localhost/FundSystem/` when the cloned folder is 
 9. Click **Go** to import tables, indexes, and default users
 
 **Database is now created with**:
-- ✅ 8 tables (users, projects, project_milestones, transactions, reports, certifications, feedback, barangay_profiles)
+- ✅ 11 tables, including `lydo_annual_records` for annual review statuses and remarks
 - ✅ All 23 performance indexes pre-defined
 - ✅ Foreign key relationships for referential integrity
 - ✅ 2 default test user accounts (LYDO and SK Federation)
 - ✅ `feedback` table with `read_at` column for tracking unread feedback
 - ✅ `barangay_profiles` table with uploaded image, tagline, description, and community benefits fields
+- ✅ Project date and contractor fields, plus optional supporting-document storage on transactions
 
 ### Step 3: Verify Database Connection
 Check that `core/Database.php` matches your local MySQL credentials. The example below uses the common default XAMPP credentials; WAMP/LAMP and secured installations may use different values:
@@ -432,10 +441,10 @@ class Database {
 ```
 
 ### Step 4: Check Upload Directory Permissions
-The repository includes upload directories for transactions, MAR attachments, and barangay images. Ensure the Apache/PHP process can write to the `uploads` directory and its subdirectories. On Linux/macOS, configure ownership or permissions for the web-server user; on Windows, grant write permission to the Apache service account through folder properties.
+The repository includes upload directories for annual documents, project/transaction documents, MAR attachments, and barangay images. Ensure the Apache/PHP process can write to the `uploads` directory and its subdirectories. Annual files are organized by SK Council account and year. On Linux/macOS, configure ownership or permissions for the web-server user; on Windows, grant write permission to the Apache service account through folder properties.
 
 ### Step 5: Verify Database Schema
-The `database.sql` import creates all tables, indexes, and the barangay community benefits field. No additional SQL files are needed. For an existing database missing indexes, use `http://localhost/FundSystem/setup_indexes.php`.
+The `database.sql` import creates the annual review table, project scheduling fields, indexes, and the barangay community benefits field. For an existing database, run `http://localhost/FundSystem/setup_indexes.php` to apply missing indexes, create the annual review table, and add supported MAR, project-details, and project-scheduling schema changes.
 
 ### Step 6: Start Apache & MySQL
 - **XAMPP / Windows:** Open the XAMPP Control Panel and start **Apache** and **MySQL**.
@@ -448,8 +457,8 @@ Confirm both services are running before opening the application.
 Open the application URL for your local web server (for the example paths above, `http://localhost/FundSystem/`). Authenticated users can sign in at `/login`; their role-specific dashboard is at `/dashboard`.
 
 ### Step 8: Recommended Initial Workflow (Testing)
-1. Use an existing SK Council account to create a test project, add a transaction, and submit a MAR. The database import seeds LYDO and SK Federation test users only.
-2. **Log in as `lydo_admin`**: Review the pending transaction and MAR; approve the MAR without remarks or reject it with a required reason.
+1. Use an existing SK Council account to create a test project, add a transaction, submit a MAR, and upload annual files for the current year. The database import seeds LYDO and SK Federation test users only.
+2. **Log in as `lydo_admin`**: Review annual uploads, set compliance statuses and remarks, and review the pending transaction and MAR. Approve the MAR without remarks or reject it with a required reason.
 3. **Log in as `sk_fed`**: Approve LYDO-reviewed submissions. Transaction approval also issues its recording certification.
 4. **Visit the public portal**: Browse public project information and submit community feedback.
 
@@ -487,13 +496,16 @@ FundSystem/
 │   ├── User.php                        # User authentication model
 │   ├── Project.php                     # Project data model
 │   ├── Transaction.php                 # Transaction data model
-│   └── Report.php                      # MAR data model
+│   ├── Report.php                      # MAR data model
+│   └── AnnualDocuments.php             # Annual document types and attachment lookup
 │
 ├── controllers/
 │   ├── AuthController.php              # Login, logout, registration
 │   ├── ProjectController.php           # Project CRUD operations
 │   ├── TransactionController.php       # Financial transaction handling
 │   ├── ReportController.php            # MAR submission & consolidation
+│   ├── AnnualController.php            # SK annual folders and document uploads
+│   ├── LYDOAnnualController.php        # LYDO annual tracker and review saves
 │   ├── CertificationController.php     # Certificate generation
 │   ├── LYDOController.php              # LYDO review operations
 │   ├── FedController.php               # SK Federation recording
@@ -511,8 +523,12 @@ FundSystem/
 │   ├── dashboards/
 │   │   ├── sk.php                      # SK barangay dashboard
 │   │   ├── lydo.php                    # LYDO review dashboard
+│   │   ├── lydo-annual.php             # LYDO/Federation annual tracker
 │   │   ├── fed.php                     # SK Federation dashboard
 │   │   └── feedback.php                # SK Council feedback management ⭐ NEW
+│   ├── annual/
+│   │   ├── index.php                   # Annual workspace/folder view
+│   │   └── uploads.php                 # SK annual document uploads
 │   │
 │   ├── projects/
 │   │   ├── index.php                   # Project list view
@@ -537,9 +553,12 @@ FundSystem/
 │   ├── css/
 │   │   └── mobile-responsive.css       # Shared mobile/tablet layout rules
 │   ├── img/                            # Images and icons
-│   └── js/                             # Frontend JavaScript (login.js, etc.)
+│   └── js/
+│       ├── annual-editor.js            # Annual workspace and upload interactions
+│       └── annual-image-preview.js     # Shared uploaded-photo modal
 │
 ├── uploads/
+│   ├── annual/                         # Per-council, per-year annual attachments
 │   ├── transactions/                   # Transaction document uploads
 │   ├── reports/                        # MAR attachment uploads
 │   └── barangays/                      # Barangay cover photo uploads
@@ -550,13 +569,19 @@ FundSystem/
     └── config.php                      # Database credentials & constants
 ```
 
-### New/Modified Files Summary
+### Key Implementation Files
 
-| File | Status | Changes |
-| --- | --- | --- |
-| `database.sql` | ✏️ Modified | Complete schema with 23 indexes and barangay community benefits |
-| `setup_indexes.php` | ⭐ NEW | PHP helper to apply indexes to existing databases |
-| `controllers/FeedbackController.php` | ⭐ NEW | Handles feedback management dashboard & API delete |
+| File | Responsibility |
+| --- | --- |
+| `database.sql`, `setup_indexes.php` | Schema, annual review records, project scheduling fields, and database upgrades |
+| `controllers/AnnualController.php`, `models/AnnualDocuments.php` | SK annual folders, document/photo validation, and attachment access |
+| `controllers/LYDOAnnualController.php` | LYDO annual tracker data, review statuses, remarks, and saving |
+| `views/dashboards/lydo-annual.php` | LYDO/Federation annual tracker and attachment review UI |
+| `assets/js/annual-image-preview.js` | Shared modal preview for uploaded annual photos |
+| `controllers/ProjectController.php`, `models/Project.php` | Project registration and scheduling information |
+| `models/Transaction.php` | Project Details supporting-document storage |
+| `controllers/ReportController.php` | MAR submission and review workflows |
+| `controllers/FeedbackController.php` | Community feedback management and API |
 | `controllers/PublicController.php` | ✏️ Modified | Added `submitFeedback()` method for feedback submission |
 | `views/dashboards/feedback.php` | ⭐ NEW | SK Council feedback management UI (card-based layout) |
 | `views/public/home.php` | ✏️ Modified | Added anonymous feedback form modal at bottom of project modal |
@@ -610,9 +635,15 @@ Indexes: idx_username, idx_role
 
 #### `projects` (SK Project Registry)
 ```
-id, user_id (FK), title, description, abyip_code, budget_category, budget (DECIMAL), 
-status (ENUM: planned/ongoing/completed), created_at
+id, user_id (FK), title, description, abyip_code, budget_category, budget (DECIMAL),
+start_date, finish_date, contractor, status (ENUM: planned/ongoing/completed), created_at
 Indexes: idx_user_id, idx_status, idx_created_at
+```
+
+#### `project_images` (Project Photos)
+```
+id, project_id (FK), image_path, created_at
+Indexes: idx_project_id
 ```
 
 #### `project_milestones` (Progress Tracking)
@@ -625,7 +656,7 @@ Indexes: idx_project_id, idx_stage
 #### `transactions` (Financial Records)
 ```
 id, project_id (FK), type (ENUM), amount (DECIMAL), reference_no, status (ENUM), 
-document_path, reviewed_by (FK), recorded_by (FK), remarks, deficiency_reason, created_at
+document_path (nullable), reviewed_by (FK), recorded_by (FK), remarks, deficiency_reason, created_at
 Indexes: idx_project_id, idx_status, idx_type, idx_created_at, idx_reviewed_by, idx_recorded_by
 ```
 
@@ -635,6 +666,15 @@ id, user_id (FK), month (TINYINT), year (YEAR), status (ENUM), form_data (LONGTE
 attendance_records_path, post_activity_reports_path, financial_reports_path, remarks, submitted_at
 Indexes: idx_user_id, idx_year_month (composite), idx_status, idx_submitted_at
 ```
+MAR attachment fields may be empty, and submission does not depend on registered project records.
+
+#### `lydo_annual_records` (Annual Compliance Review)
+```
+year, barangay_name, per-document statuses, overall_status, remarks, updated_by, updated_at
+Unique key: (year, barangay_name)
+```
+
+Annual upload files are stored under `uploads/annual/<council-user-id>/<folder>/attachments/`, not in the database.
 
 #### `certifications` (Digital Certificates)
 ```
@@ -659,16 +699,24 @@ updated_at
 Indexes: idx_barangay_name
 ```
 
+#### `sk_council_profiles` (SK Council Profiles)
+```
+id, barangay_name (unique), image_path, updated_at
+```
+
 ---
 
 ## 🎯 Key Features Completed
 
-### ✅ Functional Features (12/12)
+### ✅ Functional Features
 - [x] Role-based access with 4 user types
-- [x] Project registration with ABYIP linkage
+- [x] Project registration with ABYIP linkage, schedule dates, and contractor details
+- [x] Optional supporting documents in Project Details
+- [x] Annual folders and document/photo uploads for SK Councils
+- [x] LYDO annual file review, compliance statuses, remarks, and pending-upload notification
 - [x] 4-stage milestone tracking
 - [x] Financial transaction encoding (4 types: Disbursement, Liquidation, ROA, Procurement)
-- [x] Monthly Accomplishment Report submission
+- [x] MAR submission without requiring project records or attachments
 - [x] LYDO compliance review & deficiency flagging
 - [x] SK Federation official recording
 - [x] Quarterly consolidation reporting
