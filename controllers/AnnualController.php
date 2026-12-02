@@ -1,4 +1,6 @@
 <?php
+require_once 'models/AnnualDocuments.php';
+
 class AnnualController {
     private $formKeys = ['abyip', 'annual_budget', 'cbydp'];
 
@@ -315,10 +317,113 @@ class AnnualController {
             (int) $matches[1] >= 2000 && (int) $matches[1] <= 2150) {
             $workbookYear = (int) $matches[1];
         }
-
         $page_title = $isReadOnly ? 'Annual Documents (View Only)' : 'Annual Planning';
         ob_start();
         require 'views/annual/index.php';
+        $content = ob_get_clean();
+        require 'views/layout.php';
+    }
+
+    public function uploads() {
+        $this->requireAnnualPageAccess();
+        if (empty($_SESSION['annual_csrf_token'])) {
+            $_SESSION['annual_csrf_token'] = bin2hex(random_bytes(32));
+        }
+
+        $currentYear = (int) date('Y');
+        $rawYear = $_GET['year'] ?? $currentYear;
+        $year = is_string($rawYear) || is_int($rawYear) ? filter_var($rawYear, FILTER_VALIDATE_INT) : false;
+        if ($year === false || $year < 2000 || $year > 2100) {
+            $year = $currentYear;
+        }
+
+        $root = $this->annualRoot();
+        $folders = [];
+        if (is_dir($root)) {
+            $entries = scandir($root);
+            if ($entries === false) {
+                throw new RuntimeException('Unable to read the Annual workspace folders.');
+            }
+            foreach ($entries as $entry) {
+                $directory = $this->folderDirectory($entry);
+                if ($directory !== false && is_dir($directory) && !is_link($directory) &&
+                    AnnualDocuments::folderYear($entry, $currentYear) === (int) $year) {
+                    $folders[] = $entry;
+                }
+            }
+        }
+        usort($folders, 'strnatcasecmp');
+
+        $selectedFolder = $_GET['folder'] ?? '';
+        if (!is_string($selectedFolder)) {
+            $selectedFolder = '';
+        }
+        if ($selectedFolder !== '' && !in_array($selectedFolder, $folders, true)) {
+            header('Location: ' . ($GLOBALS['base_path'] ?? '/') . 'annual-uploads?year=' . (int) $year);
+            exit;
+        }
+        if ($selectedFolder === '' && !empty($folders)) {
+            $selectedFolder = $folders[0];
+        }
+
+        $annualDocuments = AnnualDocuments::attachments($year);
+        $folderAttachments = [];
+        if ($selectedFolder !== '') {
+            $directory = $this->folderDirectory($selectedFolder);
+            foreach ($annualDocuments as $documentKey => $document) {
+                $folderAttachments[$documentKey] = AnnualDocuments::findAttachments(
+                    $directory,
+                    $documentKey,
+                    $year
+                );
+            }
+        }
+
+        $remarks = '';
+        $remarksLoadError = '';
+        require_once 'core/Database.php';
+        $database = new Database();
+        ob_start();
+        $db = $database->connect();
+        $connectionOutput = ob_get_clean();
+        if ($db instanceof PDO) {
+            try {
+                $remarksStatement = $db->prepare(
+                    'SELECT remarks FROM lydo_annual_records WHERE year = :year AND barangay_name = :barangay_name LIMIT 1'
+                );
+                $remarksStatement->execute([
+                    ':year' => (int) $year,
+                    ':barangay_name' => $_SESSION['barangay_name'] ?? ''
+                ]);
+                $savedRemarks = $remarksStatement->fetchColumn();
+                if (is_string($savedRemarks)) {
+                    $remarks = $savedRemarks;
+                }
+            } catch (PDOException $exception) {
+                error_log('Unable to load LYDO remarks for Annual uploads: ' . $exception->getMessage());
+                $remarksLoadError = 'LYDO remarks are unavailable. Please try again later.';
+            }
+        } else {
+            if ($connectionOutput !== '') {
+                error_log('Unable to connect to the annual remarks database: ' . strip_tags($connectionOutput));
+            }
+            $remarksLoadError = 'LYDO remarks are unavailable right now.';
+        }
+
+        $yearOptions = range(max(2000, $currentYear - 5), min(2100, $currentYear + 10));
+        if (!in_array((int) $year, $yearOptions, true)) {
+            $yearOptions[] = (int) $year;
+            sort($yearOptions);
+        }
+        $page_title = 'Annual Uploads';
+        $uploadConfig = [
+            'folder' => $selectedFolder,
+            'ownerId' => (int) $_SESSION['user_id'],
+            'basePath' => $GLOBALS['base_path'] ?? '/',
+            'csrfToken' => $_SESSION['annual_csrf_token']
+        ];
+        ob_start();
+        require 'views/annual/uploads.php';
         $content = ob_get_clean();
         require 'views/layout.php';
     }
@@ -334,11 +439,11 @@ class AnnualController {
             $this->respond(['success' => false, 'message' => 'Unable to create the Annual workspace. Check the uploads folder permissions.'], 500);
         }
 
-        $folderName = 'New Folder';
+        $folderName = (string) date('Y');
         $directory = $this->folderDirectory($folderName);
         $suffix = 2;
         while (is_dir($directory)) {
-            $folderName = 'New Folder ' . $suffix++;
+            $folderName = date('Y') . ' ' . $suffix++;
             $directory = $this->folderDirectory($folderName);
         }
         if (!mkdir($directory, 0755, true)) {
@@ -376,6 +481,221 @@ class AnnualController {
         }
 
         $this->respond(['success' => true, 'folder' => $newName]);
+    }
+
+    public function uploadAttachment() {
+        $this->requireCouncil();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->respond(['success' => false, 'message' => 'Invalid request method.'], 405);
+        }
+        if (!$this->verifyCsrf($_POST['csrf_token'] ?? '')) {
+            $this->respond(['success' => false, 'message' => 'Your session expired. Reload the page and try again.'], 403);
+        }
+        if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 39845888) {
+            $this->respond(['success' => false, 'message' => 'The attachment is too large to upload.'], 413);
+        }
+
+        $folder = $_POST['folder'] ?? null;
+        $documentKey = $_POST['document'] ?? null;
+        $documents = AnnualDocuments::attachments((int) date('Y'));
+        if (!is_string($folder) || !is_string($documentKey) || !isset($documents[$documentKey])) {
+            $this->respond(['success' => false, 'message' => 'Select a valid annual folder and document.'], 422);
+        }
+        $directory = $this->folderDirectory($folder);
+        if ($directory === false || !is_dir($directory)) {
+            $this->respond(['success' => false, 'message' => 'The selected annual folder is unavailable.'], 404);
+        }
+        if (!isset($_FILES['attachment']) || !is_array($_FILES['attachment'])) {
+            $this->respond(['success' => false, 'message' => 'Choose a file to upload.'], 422);
+        }
+
+        $file = $_FILES['attachment'];
+        $document = $documents[$documentKey];
+        $uploadFiles = [];
+        if ($document['kind'] === 'photo') {
+            if (!isset($file['name'], $file['tmp_name'], $file['size'], $file['error']) ||
+                !is_array($file['name']) || !is_array($file['tmp_name']) ||
+                !is_array($file['size']) || !is_array($file['error'])) {
+                $this->respond(['success' => false, 'message' => 'Select up to five photos to upload.'], 422);
+            }
+            $fileCount = count($file['name']);
+            if ($fileCount < 1) {
+                $this->respond(['success' => false, 'message' => 'Choose at least one photo to upload.'], 422);
+            }
+            if ($fileCount > $document['maxFiles']) {
+                $this->respond(['success' => false, 'message' => 'Upload no more than five photos at once.'], 422);
+            }
+            foreach (array_keys($file['name']) as $index) {
+                if (!array_key_exists($index, $file['tmp_name']) ||
+                    !array_key_exists($index, $file['size']) ||
+                    !array_key_exists($index, $file['error'])) {
+                    $this->respond(['success' => false, 'message' => 'The selected photos could not be uploaded.'], 422);
+                }
+                $uploadFiles[] = [
+                    'name' => $file['name'][$index],
+                    'tmp_name' => $file['tmp_name'][$index],
+                    'size' => $file['size'][$index],
+                    'error' => $file['error'][$index]
+                ];
+            }
+        } else {
+            if (!isset($file['name'], $file['tmp_name'], $file['size'], $file['error']) ||
+                is_array($file['name']) || is_array($file['tmp_name']) ||
+                is_array($file['size']) || is_array($file['error'])) {
+                $this->respond(['success' => false, 'message' => 'Choose one supported file to upload.'], 422);
+            }
+            $uploadFiles[] = $file;
+        }
+
+        $fileInfo = finfo_open(FILEINFO_MIME_TYPE);
+        if ($fileInfo === false) {
+            $this->respond(['success' => false, 'message' => 'The uploaded file type could not be verified.'], 500);
+        }
+        $validatedFiles = [];
+        foreach ($uploadFiles as $uploadFile) {
+            $error = $uploadFile['error'];
+            if ($error !== UPLOAD_ERR_OK ||
+                !is_string($uploadFile['tmp_name']) || !is_string($uploadFile['name']) ||
+                !is_numeric($uploadFile['size']) || !is_uploaded_file($uploadFile['tmp_name'])) {
+                $status = in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 413 : 422;
+                $message = $error === UPLOAD_ERR_NO_FILE ? 'Choose a file to upload.' : 'The selected file could not be uploaded.';
+                $this->respond(['success' => false, 'message' => $message], $status);
+            }
+
+            $extension = strtolower(pathinfo($uploadFile['name'], PATHINFO_EXTENSION));
+            $maxBytes = $document['kind'] === 'photo' ? 7340032 : 20971520;
+            if ((int) $uploadFile['size'] < 1 || (int) $uploadFile['size'] > $maxBytes ||
+                !in_array($extension, $document['extensions'], true)) {
+                $this->respond(['success' => false, 'message' => 'Choose a supported file within the size limit.'], 422);
+            }
+
+            $mimeType = finfo_file($fileInfo, $uploadFile['tmp_name']);
+            if (!is_string($mimeType) ||
+                !in_array($mimeType, $document['mimeTypes'][$extension], true)) {
+                $this->respond(['success' => false, 'message' => 'The file contents do not match an allowed file type.'], 422);
+            }
+            $validatedFiles[] = [
+                'tmp_name' => $uploadFile['tmp_name'],
+                'extension' => $extension
+            ];
+        }
+
+        $attachmentDirectory = $directory . DIRECTORY_SEPARATOR . 'attachments';
+        if (!is_dir($attachmentDirectory) &&
+            !mkdir($attachmentDirectory, 0755, true) && !is_dir($attachmentDirectory)) {
+            $this->respond(['success' => false, 'message' => 'Unable to create the attachments folder. Check uploads permissions.'], 500);
+        }
+        $destinations = [];
+        foreach ($validatedFiles as $validatedFile) {
+            $filename = $documentKey . '-' . bin2hex(random_bytes(16)) . '.' . $validatedFile['extension'];
+            $destination = $attachmentDirectory . DIRECTORY_SEPARATOR . $filename;
+            if (!move_uploaded_file($validatedFile['tmp_name'], $destination)) {
+                foreach ($destinations as $savedPath) {
+                    if (is_file($savedPath) && !unlink($savedPath)) {
+                        error_log('Unable to remove a partially saved annual attachment: ' . $savedPath);
+                    }
+                }
+                $this->respond(['success' => false, 'message' => 'Unable to save the attachment. Check uploads permissions and try again.'], 500);
+            }
+            $destinations[] = $destination;
+        }
+
+        foreach ($documents[$documentKey]['extensions'] as $oldExtension) {
+            $existingAttachments = glob($attachmentDirectory . DIRECTORY_SEPARATOR . $documentKey . '-*.' . $oldExtension);
+            if ($existingAttachments === false) {
+                continue;
+            }
+            foreach ($existingAttachments as $existingAttachment) {
+                if (!in_array($existingAttachment, $destinations, true) &&
+                    is_file($existingAttachment) && !is_link($existingAttachment) &&
+                    !unlink($existingAttachment)) {
+                    error_log('Unable to remove a replaced annual attachment: ' . $existingAttachment);
+                }
+            }
+        }
+
+        $this->respond([
+            'success' => true,
+            'message' => 'Attachment uploaded.',
+            'files' => array_map('basename', $destinations)
+        ]);
+    }
+
+    public function downloadAttachment() {
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+        $role = $_SESSION['role'] ?? '';
+        if (!isset($_SESSION['user_id']) || !in_array($role, ['sk_admin', 'lydo', 'sk_fed'], true)) {
+            http_response_code(403);
+            exit('Unauthorized access.');
+        }
+
+        $ownerId = filter_var($_GET['owner_id'] ?? $_SESSION['user_id'], FILTER_VALIDATE_INT);
+        $folder = $_GET['folder'] ?? '';
+        $documentKey = $_GET['document'] ?? '';
+        if ($ownerId === false || $ownerId < 1 || !is_string($folder) || !is_string($documentKey)) {
+            http_response_code(404);
+            exit('Attachment not found.');
+        }
+        if ($role === 'sk_admin' && $ownerId !== (int) $_SESSION['user_id']) {
+            http_response_code(403);
+            exit('Unauthorized access.');
+        }
+
+        $year = AnnualDocuments::folderYear($folder, (int) date('Y'));
+        $documents = AnnualDocuments::attachments($year);
+        if (!isset($documents[$documentKey])) {
+            http_response_code(404);
+            exit('Attachment not found.');
+        }
+        $directory = $this->folderDirectory($folder, $ownerId);
+        if ($directory === false) {
+            http_response_code(404);
+            exit('Attachment not found.');
+        }
+        $requestedFile = $_GET['file'] ?? null;
+        if ($requestedFile === null) {
+            $path = AnnualDocuments::findAttachment($directory, $documentKey, $year);
+        } elseif (is_string($requestedFile)) {
+            $isValidFile = false;
+            foreach ($documents[$documentKey]['extensions'] as $extension) {
+                if (preg_match(
+                    '/^' . preg_quote($documentKey, '/') . '-[a-f0-9]{32}\.' . preg_quote($extension, '/') . '$/D',
+                    $requestedFile
+                )) {
+                    $isValidFile = true;
+                    break;
+                }
+            }
+            $candidate = $directory . DIRECTORY_SEPARATOR . 'attachments' . DIRECTORY_SEPARATOR . $requestedFile;
+            $path = $isValidFile && is_file($candidate) && !is_link($candidate) ? $candidate : false;
+        } else {
+            $path = false;
+        }
+        if ($path === false) {
+            http_response_code(404);
+            exit('Attachment not found.');
+        }
+        $fileInfo = finfo_open(FILEINFO_MIME_TYPE);
+        if ($fileInfo === false) {
+            http_response_code(500);
+            exit('The attachment type could not be verified.');
+        }
+        $mimeType = finfo_file($fileInfo, $path);
+        if (!is_string($mimeType)) {
+            http_response_code(500);
+            exit('The attachment type could not be verified.');
+        }
+
+        header('Content-Type: ' . $mimeType);
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store');
+        header('Content-Disposition: ' . ($documents[$documentKey]['kind'] === 'photo' ? 'inline' : 'attachment') .
+            '; filename="' . $documentKey . '.' . pathinfo($path, PATHINFO_EXTENSION) . '"');
+        header('Content-Length: ' . filesize($path));
+        readfile($path);
+        exit;
     }
 
     public function saveForm() {

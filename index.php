@@ -20,6 +20,7 @@ if (strpos(strtolower($path), strtolower($script_name)) === 0) {
 
 // Remove leading/trailing slashes
 $route = trim($route, '/');
+$GLOBALS['current_route'] = $route;
 
 switch ($route) {
     case '':
@@ -240,6 +241,12 @@ switch ($route) {
         }
         break;
 
+    case 'annual-uploads':
+        require 'controllers/AnnualController.php';
+        $annual = new AnnualController();
+        $annual->uploads();
+        break;
+
     case 'lydo-annual':
         require 'controllers/LYDOAnnualController.php';
         $lydoAnnual = new LYDOAnnualController();
@@ -268,6 +275,18 @@ switch ($route) {
         require 'controllers/AnnualController.php';
         $annual = new AnnualController();
         $annual->saveForm();
+        break;
+
+    case 'api/annual/upload_attachment':
+        require 'controllers/AnnualController.php';
+        $annual = new AnnualController();
+        $annual->uploadAttachment();
+        break;
+
+    case 'api/annual/attachment':
+        require 'controllers/AnnualController.php';
+        $annual = new AnnualController();
+        $annual->downloadAttachment();
         break;
 
     case 'feedback':

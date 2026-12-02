@@ -85,6 +85,7 @@
 
     <section class="mar-section">
         <h3 class="mar-section-title">PART II. PROGRAMS/PROJECTS/ACTIVITIES UNDERTAKEN</h3>
+        <p class="mb-3 text-xs text-slate-600">You can enter activities here without creating Project Registry entries. Leave the rows blank if no activities were undertaken this month.</p>
         <div class="mar-table-scroll">
             <table class="mar-grid">
                 <colgroup>

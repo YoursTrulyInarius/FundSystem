@@ -385,8 +385,11 @@ class ReportController {
             $report->year = filter_var($_POST['year'] ?? null, FILTER_VALIDATE_INT);
             $formData = $this->normalizeFormData($report->month, $report->year);
             if (!$report->month || $report->month < 1 || $report->month > 12 ||
-                !$report->year || $report->year < 1901 || $report->year > 2155 || $formData === false) {
-                $this->respond(['success' => false, 'message' => 'Check the reporting period and remove invalid values or unsupported characters from the MAR form.']);
+                !$report->year || $report->year < 1901 || $report->year > 2155) {
+                $this->respond(['success' => false, 'message' => 'Choose a valid MAR reporting month and year.']);
+            }
+            if ($formData === false) {
+                $this->respond(['success' => false, 'message' => 'Correct the MAR values. Session and activity dates must match the reporting month and year, and text fields must use supported characters.']);
             }
 
             $duplicateStmt = $db->prepare("SELECT id FROM reports WHERE user_id = :user_id AND month = :month AND year = :year LIMIT 1");

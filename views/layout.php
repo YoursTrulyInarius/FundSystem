@@ -108,7 +108,7 @@ $role_label = ($_SESSION['role'] ?? '') === 'sk_admin'
             background-color: #1e293b;
         }
     </style>
-    <link rel="stylesheet" href="/FundSystem/assets/css/municipal-theme.css">
+    <link rel="stylesheet" href="/FundSystem/assets/css/municipal-theme.css?v=annual-sidebar-3">
 </head>
 <body class="dashboard-shell flex h-screen overflow-hidden text-slate-800">
 
@@ -120,7 +120,7 @@ $role_label = ($_SESSION['role'] ?? '') === 'sk_admin'
         </div>
         
         <?php
-        $current_route = $route ?? '';
+        $current_route = $GLOBALS['current_route'] ?? ($route ?? '');
         $active_class = "bg-slate-100 text-slate-900";
         $inactive_class = "text-slate-600 hover:bg-slate-50 hover:text-slate-900";
         $sidebar_council_image = null;
@@ -142,6 +142,7 @@ $role_label = ($_SESSION['role'] ?? '') === 'sk_admin'
             $mar_notification_status = 'reviewed';
         }
         $has_pending_role_mar = false;
+        $pending_annual_barangays = [];
         if ($mar_notification_status !== null && isset($_SESSION['user_id'])) {
             require_once 'core/Database.php';
             $notification_database = new Database();
@@ -149,7 +150,68 @@ $role_label = ($_SESSION['role'] ?? '') === 'sk_admin'
             $pending_mar_stmt = $notification_connection->prepare('SELECT 1 FROM reports WHERE status = :status LIMIT 1');
             $pending_mar_stmt->execute([':status' => $mar_notification_status]);
             $has_pending_role_mar = $pending_mar_stmt->fetchColumn() !== false;
+            if (($_SESSION['role'] ?? '') === 'lydo' && $notification_connection instanceof PDO) {
+                require_once 'models/AnnualDocuments.php';
+                try {
+                    $annualYear = (int) date('Y');
+                    $annualDocumentsForYear = AnnualDocuments::attachments($annualYear);
+                    $annualRecordStatement = $notification_connection->prepare(
+                        'SELECT * FROM lydo_annual_records WHERE year = :year'
+                    );
+                    $annualRecordStatement->execute([':year' => $annualYear]);
+                    $annualRecordsByBarangay = [];
+                    foreach ($annualRecordStatement->fetchAll(PDO::FETCH_ASSOC) as $annualRecord) {
+                        $annualRecordsByBarangay[$annualRecord['barangay_name']] = $annualRecord;
+                    }
+                    $councilStatement = $notification_connection->query(
+                        "SELECT id, barangay_name FROM users WHERE role = 'sk_admin' AND barangay_name IS NOT NULL"
+                    );
+                    foreach ($councilStatement->fetchAll(PDO::FETCH_ASSOC) as $council) {
+                        $barangayName = $council['barangay_name'];
+                        if (isset($pending_annual_barangays[$barangayName])) {
+                            continue;
+                        }
+                        $councilRoot = dirname(__DIR__) . '/uploads/annual/' . (int) $council['id'];
+                        if (!is_dir($councilRoot)) {
+                            continue;
+                        }
+                        $folders = scandir($councilRoot);
+                        if ($folders === false) {
+                            error_log('Unable to read Annual folders for SK Council user ' . (int) $council['id'] . '.');
+                            continue;
+                        }
+                        $annualRecord = $annualRecordsByBarangay[$barangayName] ?? [];
+                        $reviewedAt = strtotime(is_string($annualRecord['updated_at'] ?? null) ? $annualRecord['updated_at'] : '') ?: 0;
+                        $barangayHasPendingAnnual = false;
+                        foreach ($folders as $folder) {
+                            $folderDirectory = $councilRoot . DIRECTORY_SEPARATOR . $folder;
+                            if ($folder === '.' || $folder === '..' || !is_dir($folderDirectory) ||
+                                is_link($folderDirectory) ||
+                                AnnualDocuments::folderYear($folder, $annualYear) !== $annualYear) {
+                                continue;
+                            }
+                            foreach ($annualDocumentsForYear as $documentKey => $document) {
+                                $documentStatus = $annualRecord[$document['statusField']] ?? '';
+                                foreach (AnnualDocuments::findAttachments($folderDirectory, $documentKey, $annualYear) as $attachmentPath) {
+                                    $uploadedAt = filemtime($attachmentPath);
+                                    if ($uploadedAt !== false &&
+                                        ($documentStatus === '' || $uploadedAt > $reviewedAt)) {
+                                        $barangayHasPendingAnnual = true;
+                                        break 3;
+                                    }
+                                }
+                            }
+                        }
+                        if ($barangayHasPendingAnnual) {
+                            $pending_annual_barangays[$barangayName] = true;
+                        }
+                    }
+                } catch (PDOException $exception) {
+                    error_log('Unable to check LYDO annual upload notifications: ' . $exception->getMessage());
+                }
+            }
         }
+        $pending_annual_count = count($pending_annual_barangays);
         ?>
         <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
             <a href="dashboard" class="flex items-center px-3 py-2 text-sm font-medium rounded-md <?= ($current_route === 'dashboard') ? $active_class : $inactive_class ?>">
@@ -166,7 +228,30 @@ $role_label = ($_SESSION['role'] ?? '') === 'sk_admin'
                 Project Registry
             </a>
             <?php endif; ?>
-            <?php if (($_SESSION['role'] ?? '') === 'sk_admin' || ($_SESSION['role'] ?? '') === 'sk_fed'): ?>
+            <?php if (($_SESSION['role'] ?? '') === 'sk_admin'): ?>
+            <?php $annual_menu_open = in_array($current_route, ['annual', 'annual-uploads'], true); ?>
+            <div class="mt-1">
+                <button
+                    type="button"
+                    id="annualNavToggle"
+                    class="flex w-full items-center rounded-md px-3 py-2 text-sm font-medium <?= $annual_menu_open ? $active_class : $inactive_class ?>"
+                    aria-expanded="<?= $annual_menu_open ? 'true' : 'false' ?>"
+                    aria-controls="annualNavLinks"
+                >
+                    <svg class="mr-3 h-5 w-5 <?= $annual_menu_open ? 'text-slate-500' : 'text-slate-400' ?>" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V8l-5-5h-3M8 3v5h8V3M8 13h8m-8 4h8"/>
+                    </svg>
+                    <span>Annual</span>
+                    <svg class="ml-auto h-4 w-4 transition-transform <?= $annual_menu_open ? 'rotate-180' : '' ?>" data-annual-chevron fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"/>
+                    </svg>
+                </button>
+                <div id="annualNavLinks" class="<?= $annual_menu_open ? '' : 'hidden' ?> ml-5 mt-1 space-y-1 border-l border-slate-200 pl-3">
+                    <a href="annual" class="block rounded-md px-3 py-2 text-sm font-medium <?= $current_route === 'annual' ? $active_class : $inactive_class ?>">Annual Documents</a>
+                    <a href="annual-uploads" class="block rounded-md px-3 py-2 text-sm font-medium <?= $current_route === 'annual-uploads' ? $active_class : $inactive_class ?>">Annual Uploads</a>
+                </div>
+            </div>
+            <?php elseif (($_SESSION['role'] ?? '') === 'sk_fed'): ?>
             <a href="annual" class="flex items-center px-3 py-2 text-sm font-medium rounded-md <?= ($current_route === 'annual') ? $active_class : $inactive_class ?> mt-1">
                 <svg class="mr-3 h-5 w-5 <?= ($current_route === 'annual') ? 'text-slate-500' : 'text-slate-400' ?>" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V8l-5-5h-3M8 3v5h8V3M8 13h8m-8 4h8"/>
@@ -179,6 +264,10 @@ $role_label = ($_SESSION['role'] ?? '') === 'sk_admin'
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V8l-5-5h-3M8 3v5h8V3M8 13h8m-8 4h8"/>
                 </svg>
                 Annual Tracker
+                <?php if ($pending_annual_count > 0): ?>
+                    <span class="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white" title="Annual uploads need review"><?= $pending_annual_count > 99 ? '99+' : $pending_annual_count ?></span>
+                    <span class="sr-only"><?= $pending_annual_count ?> barangays have annual uploads to review.</span>
+                <?php endif; ?>
             </a>
             <?php endif; ?>
             <?php if(isset($_SESSION['role']) && in_array($_SESSION['role'], ['sk_admin', 'lydo', 'sk_fed'])): ?>
@@ -272,7 +361,7 @@ $role_label = ($_SESSION['role'] ?? '') === 'sk_admin'
                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
             <h2 class="text-lg font-semibold text-slate-800"><?= $page_title ?? 'Overview' ?></h2>
-            <?php if(isset($_SESSION['barangay_name'])): ?>
+            <?php if(isset($_SESSION['barangay_name']) && in_array($_SESSION['role'] ?? '', ['lydo', 'sk_fed'], true)): ?>
                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-800 border border-slate-200">
                     <?= htmlspecialchars($_SESSION['barangay_name']) ?>
                 </span>
@@ -287,6 +376,8 @@ $role_label = ($_SESSION['role'] ?? '') === 'sk_admin'
         const appSidebar = document.getElementById('appSidebar');
         const sidebarBackdrop = document.getElementById('sidebarBackdrop');
         const dashboardMenuButton = document.getElementById('dashboardMenuButton');
+        const annualNavToggle = document.getElementById('annualNavToggle');
+        const annualNavLinks = document.getElementById('annualNavLinks');
 
         function closeDashboardMenu() {
             appSidebar.classList.remove('is-open');
@@ -299,6 +390,15 @@ $role_label = ($_SESSION['role'] ?? '') === 'sk_admin'
             sidebarBackdrop.classList.toggle('hidden', !isOpen);
             dashboardMenuButton.setAttribute('aria-expanded', String(isOpen));
         });
+        if (annualNavToggle && annualNavLinks) {
+            annualNavToggle.addEventListener('click', () => {
+                const isExpanded = annualNavToggle.getAttribute('aria-expanded') === 'true';
+                annualNavToggle.setAttribute('aria-expanded', String(!isExpanded));
+                annualNavLinks.classList.toggle('hidden', isExpanded);
+                const chevron = annualNavToggle.querySelector('[data-annual-chevron]');
+                chevron.classList.toggle('rotate-180', !isExpanded);
+            });
+        }
         sidebarBackdrop.addEventListener('click', closeDashboardMenu);
         appSidebar.querySelectorAll('nav a').forEach((link) => {
             link.addEventListener('click', closeDashboardMenu);

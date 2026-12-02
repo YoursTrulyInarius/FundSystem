@@ -310,20 +310,6 @@ ob_start();
                         <input id="projectBudget" name="budget" type="number" min="0.01" step="0.01" required value="<?= htmlspecialchars(number_format((float) $project['budget'], 2, '.', ''), ENT_QUOTES, 'UTF-8') ?>" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none">
                     </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label for="projectStartDate" class="block text-sm font-semibold text-slate-700 mb-1.5">Start Date</label>
-                        <input id="projectStartDate" name="start_date" type="date" value="<?= htmlspecialchars($project['start_date'] ?? '', ENT_QUOTES, 'UTF-8') ?>" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none">
-                    </div>
-                    <div>
-                        <label for="projectFinishDate" class="block text-sm font-semibold text-slate-700 mb-1.5">Finish Date</label>
-                        <input id="projectFinishDate" name="finish_date" type="date" value="<?= htmlspecialchars($project['finish_date'] ?? '', ENT_QUOTES, 'UTF-8') ?>" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none">
-                    </div>
-                </div>
-                <div>
-                    <label for="projectContractor" class="block text-sm font-semibold text-slate-700 mb-1.5">Contractor</label>
-                    <input id="projectContractor" name="contractor" type="text" maxlength="255" value="<?= htmlspecialchars($project['contractor'] ?? '', ENT_QUOTES, 'UTF-8') ?>" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none">
-                </div>
                 <div>
                     <label for="projectBudgetCategory" class="block text-sm font-semibold text-slate-700 mb-1.5">Budget Category</label>
                     <select id="projectBudgetCategory" name="budget_category" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none">
@@ -335,8 +321,13 @@ ob_start();
                     <input id="customProjectBudgetCategory" name="custom_budget_category" type="text" maxlength="100" value="<?= $projectCategoryIsCustom ? htmlspecialchars($project['budget_category'], ENT_QUOTES, 'UTF-8') : '' ?>" class="<?= $projectCategoryIsCustom || $project['budget_category'] === 'Other' ? 'mt-3 w-full' : 'hidden mt-3 w-full' ?> px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none" placeholder="Enter a budget category">
                 </div>
                 <div>
-                    <label for="projectDescription" class="block text-sm font-semibold text-slate-700 mb-1.5">Description / Alignment with ABYIP</label>
+                    <label for="projectDescription" class="block text-sm font-semibold text-slate-700 mb-1.5">DESCRIPTION</label>
                     <textarea id="projectDescription" name="description" rows="3" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none resize-y"><?= htmlspecialchars($project['description'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
+                </div>
+                <div>
+                    <label for="projectSupportingDocument" class="block text-sm font-semibold text-slate-700 mb-1.5">Attach a Supporting Document</label>
+                    <input id="projectSupportingDocument" name="supporting_document" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:font-semibold hover:file:bg-slate-200">
+                    <p class="mt-2 text-xs leading-relaxed text-slate-500">Optional: PDF, Word, JPG, or PNG file, up to 10 MB. It will be included with your submission to LYDO.</p>
                 </div>
                 <div>
                     <label for="projectImagesInput" class="block text-sm font-semibold text-slate-700 mb-1.5">Project Photos</label>
@@ -374,7 +365,7 @@ ob_start();
     </div>
 </div>
 
-<script src="/FundSystem/assets/js/project-details.js?v=project-review-1"></script>
+<script src="/FundSystem/assets/js/project-details.js?v=project-schedule-3"></script>
 
 <script>
 function updateProjectStatus(projectId, newStatus) {

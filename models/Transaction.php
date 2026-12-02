@@ -46,7 +46,7 @@ class Transaction {
         return false;
     }
 
-    public function submitProjectDetails($project_id, $reference_no, $amount) {
+    public function submitProjectDetails($project_id, $reference_no, $amount, $document_path = null) {
         $query = "SELECT id, status
                   FROM " . $this->table . "
                   WHERE project_id = :project_id
@@ -74,7 +74,7 @@ class Transaction {
                 "UPDATE " . $this->table . "
                  SET amount = :amount,
                      reference_no = :reference_no,
-                     document_path = NULL,
+                     document_path = COALESCE(:document_path, document_path),
                      status = 'pending',
                      reviewed_by = NULL,
                      recorded_by = NULL,
@@ -86,6 +86,7 @@ class Transaction {
             return $update->execute([
                 ':amount' => $amount,
                 ':reference_no' => $reference_no,
+                ':document_path' => $document_path,
                 ':id' => $existing['id']
             ]);
         }
@@ -93,12 +94,13 @@ class Transaction {
         $insert = $this->conn->prepare(
             "INSERT INTO " . $this->table . "
              (project_id, type, amount, reference_no, document_path)
-             VALUES (:project_id, 'project_details', :amount, :reference_no, NULL)"
+             VALUES (:project_id, 'project_details', :amount, :reference_no, :document_path)"
         );
         return $insert->execute([
             ':project_id' => $project_id,
             ':amount' => $amount,
-            ':reference_no' => $reference_no
+            ':reference_no' => $reference_no,
+            ':document_path' => $document_path
         ]);
     }
 }

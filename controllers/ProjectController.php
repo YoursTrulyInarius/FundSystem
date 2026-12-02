@@ -59,6 +59,45 @@ class ProjectController {
         ];
     }
 
+    private function getProjectScheduleFromPost(&$error) {
+        $startDate = $_POST['start_date'] ?? '';
+        $finishDate = $_POST['finish_date'] ?? '';
+        $contractor = $_POST['contractor'] ?? '';
+        if (!is_string($startDate) || !is_string($finishDate) || !is_string($contractor)) {
+            $error = 'Invalid project dates or contractor.';
+            return null;
+        }
+
+        $startDate = trim($startDate);
+        $finishDate = trim($finishDate);
+        $contractor = trim($contractor);
+        $isValidDate = static function($value) {
+            if ($value === '') {
+                return true;
+            }
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+                return false;
+            }
+            [$year, $month, $day] = array_map('intval', explode('-', $value));
+            return checkdate($month, $day, $year);
+        };
+        if (!$isValidDate($startDate) || !$isValidDate($finishDate) ||
+            ($startDate !== '' && $finishDate !== '' && $finishDate < $startDate)) {
+            $error = 'Enter valid project dates and make sure the finish date is not before the start date.';
+            return null;
+        }
+        if (strlen($contractor) > 255) {
+            $error = 'Contractor name must be 255 characters or fewer.';
+            return null;
+        }
+
+        return [
+            'start_date' => $startDate !== '' ? $startDate : null,
+            'finish_date' => $finishDate !== '' ? $finishDate : null,
+            'contractor' => $contractor
+        ];
+    }
+
     private function getProjectImageUploads(&$error) {
         if (!isset($_FILES['project_images'])) {
             return [];
@@ -121,6 +160,70 @@ class ProjectController {
         return $uploads;
     }
 
+    private function getProjectSupportDocumentUpload(&$error) {
+        if (!isset($_FILES['supporting_document'])) {
+            return null;
+        }
+
+        $file = $_FILES['supporting_document'];
+        if (!is_array($file) || !array_key_exists('error', $file)) {
+            $error = 'Invalid supporting document upload.';
+            return false;
+        }
+        if ($file['error'] === UPLOAD_ERR_NO_FILE) {
+            return null;
+        }
+        if ($file['error'] !== UPLOAD_ERR_OK ||
+            !is_string($file['name'] ?? null) ||
+            !is_string($file['tmp_name'] ?? null) ||
+            !is_uploaded_file($file['tmp_name'])) {
+            $error = 'The supporting document could not be uploaded. Please try again.';
+            return false;
+        }
+
+        $extension = strtolower(pathinfo(basename($file['name']), PATHINFO_EXTENSION));
+        if (!in_array($extension, ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'], true)) {
+            $error = 'The supporting document must be a PDF, Word document, JPG, or PNG file.';
+            return false;
+        }
+
+        $fileSize = filesize($file['tmp_name']);
+        if ($fileSize === false || $fileSize === 0 || $fileSize > 10 * 1024 * 1024) {
+            $error = 'The supporting document must be smaller than or equal to 10 MB.';
+            return false;
+        }
+
+        $isValidContent = false;
+        if (in_array($extension, ['jpg', 'jpeg', 'png'], true)) {
+            $imageInfo = @getimagesize($file['tmp_name']);
+            $expectedMime = $extension === 'png' ? 'image/png' : 'image/jpeg';
+            $isValidContent = $imageInfo !== false && ($imageInfo['mime'] ?? '') === $expectedMime;
+        } else {
+            $handle = @fopen($file['tmp_name'], 'rb');
+            if ($handle !== false) {
+                $header = fread($handle, 8);
+                fclose($handle);
+                if ($extension === 'pdf') {
+                    $isValidContent = strncmp((string) $header, '%PDF-', 5) === 0;
+                } elseif ($extension === 'doc') {
+                    $isValidContent = strtoupper(bin2hex((string) $header)) === 'D0CF11E0A1B11AE1';
+                } else {
+                    $isValidContent = strncmp((string) $header, 'PK', 2) === 0;
+                }
+            }
+        }
+
+        if (!$isValidContent) {
+            $error = 'The supporting document file contents do not match its file type.';
+            return false;
+        }
+
+        return [
+            'temporary_path' => $file['tmp_name'],
+            'extension' => $extension
+        ];
+    }
+
     private function removeProjectImageFiles(array $imagePaths) {
         foreach ($imagePaths as $imagePath) {
             if (!is_string($imagePath) ||
@@ -158,9 +261,15 @@ class ProjectController {
             $project->title = $_POST['title'] ?? '';
             $project->description = $_POST['description'] ?? '';
             $project->budget_category = trim($_POST['budget_category'] ?? '');
-            $project->start_date = null;
-            $project->finish_date = null;
-            $project->contractor = null;
+            $scheduleError = '';
+            $schedule = $this->getProjectScheduleFromPost($scheduleError);
+            if ($schedule === null) {
+                echo json_encode(['success' => false, 'message' => $scheduleError]);
+                return;
+            }
+            $project->start_date = $schedule['start_date'];
+            $project->finish_date = $schedule['finish_date'];
+            $project->contractor = $schedule['contractor'];
             if ($project->budget_category === 'Other') {
                 $project->budget_category = trim($_POST['custom_budget_category'] ?? '');
                 if ($project->budget_category === '' || strlen($project->budget_category) > 100) {
@@ -229,6 +338,11 @@ class ProjectController {
             echo json_encode(['success' => false, 'message' => $error]);
             return;
         }
+        $supportDocumentUpload = $this->getProjectSupportDocumentUpload($error);
+        if ($supportDocumentUpload === false) {
+            echo json_encode(['success' => false, 'message' => $error]);
+            return;
+        }
         $submittedRemoveImageIds = $_POST['remove_project_image_ids'] ?? [];
         if (!is_array($submittedRemoveImageIds)) {
             echo json_encode(['success' => false, 'message' => 'Invalid project photo selection.']);
@@ -249,44 +363,17 @@ class ProjectController {
 
         $schedule = null;
         if (array_key_exists('start_date', $_POST) || array_key_exists('finish_date', $_POST) || array_key_exists('contractor', $_POST)) {
-            $startDate = $_POST['start_date'] ?? '';
-            $finishDate = $_POST['finish_date'] ?? '';
-            $contractor = $_POST['contractor'] ?? '';
-            if (!is_string($startDate) || !is_string($finishDate) || !is_string($contractor)) {
-                echo json_encode(['success' => false, 'message' => 'Invalid project dates or contractor.']);
+            $scheduleError = '';
+            $schedule = $this->getProjectScheduleFromPost($scheduleError);
+            if ($schedule === null) {
+                echo json_encode(['success' => false, 'message' => $scheduleError]);
                 return;
             }
-            $startDate = trim($startDate);
-            $finishDate = trim($finishDate);
-            $contractor = trim($contractor);
-            $isValidDate = static function($value) {
-                if ($value === '') {
-                    return true;
-                }
-                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
-                    return false;
-                }
-                [$year, $month, $day] = array_map('intval', explode('-', $value));
-                return checkdate($month, $day, $year);
-            };
-            if (!$isValidDate($startDate) || !$isValidDate($finishDate) ||
-                ($startDate !== '' && $finishDate !== '' && $finishDate < $startDate)) {
-                echo json_encode(['success' => false, 'message' => 'Enter valid project dates and make sure the finish date is not before the start date.']);
-                return;
-            }
-            if (strlen($contractor) > 255) {
-                echo json_encode(['success' => false, 'message' => 'Contractor name must be 255 characters or fewer.']);
-                return;
-            }
-            $schedule = [
-                'start_date' => $startDate !== '' ? $startDate : null,
-                'finish_date' => $finishDate !== '' ? $finishDate : null,
-                'contractor' => $contractor
-            ];
         }
 
         $db = null;
         $uploadedImagePaths = [];
+        $uploadedSupportDocumentPath = null;
         $removedImagePaths = [];
         try {
             $database = new Database();
@@ -349,8 +436,23 @@ class ProjectController {
             }
 
             if ($submitForReview) {
+                $supportDocumentPath = null;
+                if ($supportDocumentUpload !== null) {
+                    $uploadDirectory = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'transactions';
+                    if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0755, true) && !is_dir($uploadDirectory)) {
+                        throw new RuntimeException('The supporting document directory could not be created.');
+                    }
+
+                    $fileName = 'project_details_' . bin2hex(random_bytes(16)) . '.' . $supportDocumentUpload['extension'];
+                    $uploadedSupportDocumentPath = $uploadDirectory . DIRECTORY_SEPARATOR . $fileName;
+                    if (!move_uploaded_file($supportDocumentUpload['temporary_path'], $uploadedSupportDocumentPath)) {
+                        throw new RuntimeException('The supporting document could not be saved.');
+                    }
+                    $supportDocumentPath = 'uploads/transactions/' . $fileName;
+                }
+
                 $transaction = new Transaction($db);
-                if (!$transaction->submitProjectDetails($projectId, $ownedProject['abyip_code'], $details['budget'])) {
+                if (!$transaction->submitProjectDetails($projectId, $ownedProject['abyip_code'], $details['budget'], $supportDocumentPath)) {
                     throw new RuntimeException('The project details review submission could not be saved.');
                 }
             }
@@ -401,10 +503,13 @@ class ProjectController {
                     error_log('Unable to remove project image after a failed save: ' . $uploadedImagePath);
                 }
             }
+            if ($uploadedSupportDocumentPath !== null && is_file($uploadedSupportDocumentPath) && !unlink($uploadedSupportDocumentPath)) {
+                error_log('Unable to remove supporting document after a failed save: ' . $uploadedSupportDocumentPath);
+            }
             error_log('Project details submission failed: ' . $e->getMessage());
             echo json_encode([
                 'success' => false,
-                'message' => 'Project details, photos, and review submission were not saved. Please try again.'
+                'message' => 'Project details, photos, supporting document, and review submission were not saved. Please try again.'
             ]);
         }
     }

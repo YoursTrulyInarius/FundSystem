@@ -5,8 +5,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const openButton = document.getElementById('openProjectDetailsButton');
     const budgetCategory = document.getElementById('projectBudgetCategory');
     const customBudgetCategory = document.getElementById('customProjectBudgetCategory');
-    const startDate = document.getElementById('projectStartDate');
-    const finishDate = document.getElementById('projectFinishDate');
     const projectImagesInput = document.getElementById('projectImagesInput');
     const projectImagesStatus = document.getElementById('projectImagesStatus');
     const projectImagesPreview = document.getElementById('projectImagesPreview');
@@ -99,24 +97,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    const validateDates = () => {
-        const invalidRange = startDate.value !== '' && finishDate.value !== '' && finishDate.value < startDate.value;
-        finishDate.setCustomValidity(invalidRange ? 'Finish date cannot be before start date.' : '');
-        return !invalidRange;
-    };
-
     budgetCategory.addEventListener('change', updateCustomCategory);
-    startDate.addEventListener('input', validateDates);
-    finishDate.addEventListener('input', validateDates);
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (projectImagesInput && !projectImagesInput.checkValidity()) {
             projectImagesInput.reportValidity();
-            return;
-        }
-        if (!validateDates()) {
-            finishDate.reportValidity();
             return;
         }
 
@@ -153,5 +139,4 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     updateCustomCategory();
-    validateDates();
 });

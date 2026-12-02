@@ -127,7 +127,7 @@ ob_start();
                             <td class="px-6 py-5 font-medium text-slate-700">₱<?= number_format($row['budget'], 2) ?></td>
                             <td class="px-6 py-5 text-slate-500"><?= !empty($row['start_date']) ? date('M d, Y', strtotime($row['start_date'])) : '—' ?></td>
                             <td class="px-6 py-5 text-slate-500"><?= !empty($row['finish_date']) ? date('M d, Y', strtotime($row['finish_date'])) : '—' ?></td>
-                            <td class="px-6 py-5 text-slate-500"><?= htmlspecialchars($row['contractor'] ?? '—') ?></td>
+                            <td class="px-6 py-5 text-slate-500"><?= htmlspecialchars(!empty($row['contractor']) ? $row['contractor'] : '—') ?></td>
                             <td class="px-6 py-5">
                                 <span
                                     class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold tracking-wide capitalize shadow-sm
@@ -157,6 +157,9 @@ ob_start();
                                             'description' => $row['description'] ?? '',
                                             'budget' => $row['budget'],
                                             'budget_category' => $row['budget_category'] ?? '',
+                                            'start_date' => $row['start_date'] ?? '',
+                                            'finish_date' => $row['finish_date'] ?? '',
+                                            'contractor' => $row['contractor'] ?? '',
                                             'reference_code' => $row['abyip_code'] ?? ''
                                         ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8') ?>"
                                         title="Edit project"
@@ -249,6 +252,24 @@ ob_start();
                                 required placeholder="0.00">
                         </div>
                     </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="projectStartDate" class="block text-sm font-bold text-slate-700 mb-1.5">Start Date</label>
+                            <input id="projectStartDate" type="date" name="start_date"
+                                class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none transition">
+                        </div>
+                        <div>
+                            <label for="projectFinishDate" class="block text-sm font-bold text-slate-700 mb-1.5">Finish Date</label>
+                            <input id="projectFinishDate" type="date" name="finish_date"
+                                class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none transition">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="projectContractor" class="block text-sm font-bold text-slate-700 mb-1.5">Contractor</label>
+                        <input id="projectContractor" type="text" name="contractor" maxlength="255"
+                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none transition"
+                            placeholder="Optional">
+                    </div>
                     <div>
                         <label class="block text-sm font-bold text-slate-700 mb-1.5">Budget Category</label>
                         <select name="budget_category"
@@ -267,8 +288,7 @@ ob_start();
                             maxlength="100" placeholder="Enter a budget category">
                     </div>
                     <div>
-                        <label class="block text-sm font-bold text-slate-700 mb-1.5">Description / Alignment with
-                            ABYIP</label>
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5">DESCRIPTION</label>
                         <textarea name="description" rows="3"
                             class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none transition resize-none"
                             placeholder="Briefly describe the project..."></textarea>
@@ -290,7 +310,7 @@ ob_start();
 </div>
 <?php endif; ?>
 
-<script src="assets/js/projects.js"></script>
+<script src="assets/js/projects.js?v=project-schedule-1"></script>
 
 <?php
 $content = ob_get_clean();

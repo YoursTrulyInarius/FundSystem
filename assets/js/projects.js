@@ -7,6 +7,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const projectReferenceCode = document.getElementById('projectReferenceCode');
     const budgetCategory = projectForm && projectForm.elements.namedItem('budget_category');
     const customBudgetCategory = document.getElementById('customBudgetCategory');
+    const projectStartDate = projectForm && projectForm.elements.namedItem('start_date');
+    const projectFinishDate = projectForm && projectForm.elements.namedItem('finish_date');
 
     const updateCustomBudgetCategory = () => {
         if (!budgetCategory || !customBudgetCategory) {
@@ -23,6 +25,18 @@ document.addEventListener('DOMContentLoaded', () => {
     if (budgetCategory && customBudgetCategory) {
         budgetCategory.addEventListener('change', updateCustomBudgetCategory);
         updateCustomBudgetCategory();
+    }
+
+    const validateProjectDates = () => {
+        const invalidRange = projectStartDate.value !== '' && projectFinishDate.value !== '' &&
+            projectFinishDate.value < projectStartDate.value;
+        projectFinishDate.setCustomValidity(invalidRange ? 'Finish date cannot be before start date.' : '');
+        return !invalidRange;
+    };
+
+    if (projectStartDate && projectFinishDate) {
+        projectStartDate.addEventListener('input', validateProjectDates);
+        projectFinishDate.addEventListener('input', validateProjectDates);
     }
 
     const resetProjectForm = () => {
@@ -51,6 +65,9 @@ document.addEventListener('DOMContentLoaded', () => {
             projectTitle.value = project.title;
             projectForm.elements.namedItem('budget').value = project.budget;
             projectForm.elements.namedItem('description').value = project.description;
+            projectStartDate.value = project.start_date || '';
+            projectFinishDate.value = project.finish_date || '';
+            projectForm.elements.namedItem('contractor').value = project.contractor || '';
             projectReferenceCode.value = project.reference_code;
 
             const categoryOption = Array.from(budgetCategory.options).find((option) => option.value === project.budget_category);
@@ -112,6 +129,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (projectForm) {
         projectForm.addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (!validateProjectDates()) {
+                projectFinishDate.reportValidity();
+                return;
+            }
 
             const formData = new FormData(projectForm);
             const isEditing = projectId.value !== '';

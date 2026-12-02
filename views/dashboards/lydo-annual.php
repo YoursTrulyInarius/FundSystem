@@ -52,7 +52,7 @@ $statusClass = static function($status) {
     <?php if (!$isReadOnly): ?>
     <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-slate-600">
         <span class="font-semibold text-slate-700">Status key:</span>
-        <span class="rounded-md border border-amber-300 bg-amber-100 px-2 py-1 text-amber-900">Complete</span>
+        <span class="rounded-md border border-amber-300 bg-amber-100 px-2 py-1 text-amber-900">Complied</span>
         <span class="rounded-md border border-rose-300 bg-rose-100 px-2 py-1 text-rose-800">With Correction / Lacking</span>
         <span class="rounded-md border border-slate-300 bg-slate-100 px-2 py-1 text-slate-600">Not set</span>
         <span id="trackerSaveSummary" class="ml-auto text-slate-500" aria-live="polite"><?= count($barangays) ?> <?= count($barangays) === 1 ? 'barangay' : 'barangays' ?></span>
@@ -101,12 +101,44 @@ $statusClass = static function($status) {
                                 </th>
                                 <?php foreach ($statusFields as $field => $label): ?>
                                     <td class="border border-slate-200 <?= $isReadOnly ? 'p-1' : 'p-2' ?> align-middle">
+                                        <?php
+                                            $attachmentKey = null;
+                                            foreach ($annualDocuments as $documentKey => $document) {
+                                                if ($document['statusField'] === $field) {
+                                                    $attachmentKey = $documentKey;
+                                                    break;
+                                                }
+                                            }
+                                            $attachments = $attachmentKey !== null
+                                                ? ($annualAttachments[$barangay][$attachmentKey] ?? [])
+                                                : [];
+                                        ?>
                                         <select data-record-field="<?= htmlspecialchars($field, ENT_QUOTES, 'UTF-8') ?>" aria-label="<?= htmlspecialchars(trim(strip_tags(str_replace('<br>', ' ', $label))), ENT_QUOTES, 'UTF-8') ?> status for <?= htmlspecialchars($barangay, ENT_QUOTES, 'UTF-8') ?>" class="lydo-annual-status w-full <?= $isReadOnly ? 'rounded-md border px-1 py-0 text-[9px] cursor-default' : 'cursor-pointer rounded-md border px-2 py-2 text-xs' ?> text-center font-semibold focus:outline-none focus:ring-2 focus:ring-blue-300 <?= $statusClass($rowStatus($field)) ?>" <?= $trackerAvailable && !$isReadOnly ? '' : 'disabled' ?>>
                                             <option value="" <?= $rowStatus($field) === '' ? 'selected' : '' ?>><?= $isReadOnly ? '' : 'Not set' ?></option>
-                                            <option value="Complete" <?= $rowStatus($field) === 'Complete' ? 'selected' : '' ?>>Complete</option>
+                                            <option value="Complete" <?= $rowStatus($field) === 'Complete' ? 'selected' : '' ?>>Complied</option>
                                             <option value="With Correction" <?= $rowStatus($field) === 'With Correction' ? 'selected' : '' ?>>With Correction</option>
                                             <option value="Lacking" <?= $rowStatus($field) === 'Lacking' ? 'selected' : '' ?>>Lacking</option>
                                         </select>
+                                        <?php $attachmentCount = count($attachments); ?>
+                                        <span class="mx-auto mt-1 inline-flex rounded px-1.5 py-0.5 text-[9px] font-semibold <?= $attachmentCount > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' ?>">
+                                            <?= $attachmentCount > 0 ? 'Uploaded' : 'Not uploaded' ?>
+                                        </span>
+                                        <?php foreach ($attachments as $attachmentIndex => $attachment): ?>
+                                            <a
+                                                class="mt-1 block text-center text-[9px] font-semibold text-blue-700 hover:text-blue-900"
+                                                href="<?= htmlspecialchars(($GLOBALS['base_path'] ?? '/') . 'api/annual/attachment?owner_id=' . (int) $attachment['ownerId'] . '&folder=' . rawurlencode($attachment['folder']) . '&document=' . rawurlencode($attachmentKey) . '&file=' . rawurlencode($attachment['file']), ENT_QUOTES, 'UTF-8') ?>"
+                                                <?php if ($annualDocuments[$attachmentKey]['kind'] === 'photo'): ?>
+                                                    data-annual-image
+                                                    aria-haspopup="dialog"
+                                                <?php else: ?>
+                                                    target="_blank"
+                                                    rel="noopener"
+                                                <?php endif; ?>
+                                            >View <?= $annualDocuments[$attachmentKey]['kind'] === 'photo' ? 'photo' : 'file' ?><?= $attachmentCount > 1 ? ' ' . ((int) $attachmentIndex + 1) : '' ?></a>
+                                            <?php if ($attachmentCount > 1): ?>
+                                                <span class="block text-center text-[8px] leading-3 text-slate-500"><?= htmlspecialchars($attachment['folder'], ENT_QUOTES, 'UTF-8') ?></span>
+                                            <?php endif; ?>
+                                        <?php endforeach; ?>
                                     </td>
                                 <?php endforeach; ?>
                                 <td class="border border-slate-200 <?= $isReadOnly ? 'p-1' : 'p-2' ?> align-middle">
@@ -119,7 +151,7 @@ $statusClass = static function($status) {
                                 <td class="border border-slate-200 p-2 align-middle">
                                     <select data-record-field="overall_status" aria-label="Overall status for <?= htmlspecialchars($barangay, ENT_QUOTES, 'UTF-8') ?>" class="lydo-annual-status w-full <?= $isReadOnly ? 'rounded-md border px-1 py-0 text-[9px] cursor-default' : 'cursor-pointer rounded-md border px-2 py-2 text-xs' ?> text-center font-semibold focus:outline-none focus:ring-2 focus:ring-blue-300 <?= $statusClass($rowStatus('overall_status')) ?>" <?= $trackerAvailable && !$isReadOnly ? '' : 'disabled' ?>>
                                         <option value="" <?= $rowStatus('overall_status') === '' ? 'selected' : '' ?>><?= $isReadOnly ? '' : 'Not set' ?></option>
-                                        <option value="Complete" <?= $rowStatus('overall_status') === 'Complete' ? 'selected' : '' ?>>Complete</option>
+                                        <option value="Complete" <?= $rowStatus('overall_status') === 'Complete' ? 'selected' : '' ?>>Complied</option>
                                         <option value="With Correction" <?= $rowStatus('overall_status') === 'With Correction' ? 'selected' : '' ?>>With Correction</option>
                                         <option value="Lacking" <?= $rowStatus('overall_status') === 'Lacking' ? 'selected' : '' ?>>Lacking</option>
                                     </select>
@@ -135,6 +167,20 @@ $statusClass = static function($status) {
         </div>
     </div>
 </section>
+
+<div id="annualImageModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="annualImageModalTitle">
+    <div class="absolute inset-0 bg-slate-950/80" data-close-annual-image-modal></div>
+    <div class="relative z-10 flex max-h-[95vh] w-full max-w-6xl flex-col rounded-xl bg-slate-900 p-3 shadow-2xl">
+        <div class="mb-2 flex items-center justify-between gap-3">
+            <h2 id="annualImageModalTitle" class="truncate text-sm font-semibold text-white">Uploaded photo</h2>
+            <button type="button" data-close-annual-image-modal aria-label="Close image preview" class="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-white hover:bg-white/15 focus:outline-none focus:ring-2 focus:ring-white">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <img id="annualImageModalImage" src="" alt="" class="mx-auto max-h-[calc(95vh-4rem)] max-w-full rounded object-contain">
+    </div>
+</div>
+<script src="assets/js/annual-image-preview.js?v=annual-image-preview-1" defer></script>
 
 <script>
 (() => {

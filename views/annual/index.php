@@ -399,6 +399,7 @@ $annual_config = [
                         </article>
                     <?php endforeach; ?>
                 </div>
+
             </section>
 
             <section id="annualEditor" class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label="Annual workbook editor">

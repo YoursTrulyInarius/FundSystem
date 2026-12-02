@@ -3215,7 +3215,7 @@
         button.addEventListener('click', () => renameModal.classList.add('hidden'));
     });
 
-    if (!config.readOnly) renameForm.addEventListener('submit', async (event) => {
+    if (!config.readOnly && renameForm) renameForm.addEventListener('submit', async (event) => {
         event.preventDefault();
         clearAlert(pageAlert);
         try {
@@ -3229,6 +3229,99 @@
         } catch (error) {
             showAlert(document.getElementById('annualRenameAlert'), error.message || 'Unable to rename the folder.', true);
         }
+    });
+
+    document.querySelectorAll('.annual-attachment-form').forEach((form) => {
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const button = form.querySelector('button[type="submit"]');
+            const status = form.querySelector('[data-upload-status]');
+            const input = form.querySelector('input[type="file"]');
+            const documentKey = form.elements.namedItem('document').value;
+            if (!input.files || input.files.length === 0) {
+                status.textContent = 'Choose a file to upload.';
+                status.classList.add('text-rose-700');
+                return;
+            }
+            const maxFiles = Number(input.dataset.maxFiles || 1);
+            if (input.files.length > maxFiles) {
+                status.textContent = `Select no more than ${maxFiles} ${input.multiple ? 'photos' : 'file'}.`;
+                status.classList.add('text-rose-700');
+                return;
+            }
+
+            button.disabled = true;
+            status.textContent = 'Uploading...';
+            status.classList.remove('text-rose-700', 'text-emerald-700');
+            try {
+                const response = await fetch(config.basePath + 'api/annual/upload_attachment', {
+                    method: 'POST',
+                    body: new FormData(form)
+                });
+                const result = await response.json();
+                if (!response.ok || !result.success) {
+                    throw new Error(result.message || 'Unable to upload this attachment.');
+                }
+
+                if (!Array.isArray(result.files) || result.files.length === 0 ||
+                    result.files.some((fileName) => typeof fileName !== 'string')) {
+                    throw new Error('The upload completed, but its file list could not be loaded. Reload the page to verify it.');
+                }
+                const links = form.parentElement.querySelector('[data-attachment-links]');
+                links.textContent = '';
+                result.files.forEach((fileName, index) => {
+                    const query = new URLSearchParams({
+                        owner_id: String(config.ownerId),
+                        folder: config.folder,
+                        document: documentKey,
+                        file: fileName
+                    });
+                    const link = document.createElement('a');
+                    link.dataset.attachmentLink = '';
+                    link.href = config.basePath + 'api/annual/attachment?' + query.toString();
+                    link.className = 'mb-2 block text-center text-[10px] font-semibold text-blue-700 hover:text-blue-900';
+                    link.textContent = input.multiple
+                        ? `View uploaded photo ${index + 1}`
+                        : 'View uploaded file';
+                    if (input.multiple) {
+                        link.dataset.annualImage = '';
+                    } else {
+                        link.target = '_blank';
+                        link.rel = 'noopener';
+                    }
+                    links.appendChild(link);
+                });
+                links.hidden = false;
+                links.classList.remove('hidden');
+                status.textContent = input.multiple
+                    ? `${result.files.length} photo${result.files.length === 1 ? '' : 's'} uploaded. Select new photos to replace.`
+                    : 'Uploaded. Select a new file to replace it.';
+                status.classList.add('text-emerald-700');
+                input.value = '';
+                const table = form.closest('table');
+                const uploadedCount = table.querySelectorAll('[data-attachment-links]:not([hidden])').length;
+                const totalCount = table.querySelectorAll('.annual-attachment-form').length;
+                const complianceStatus = uploadedCount === totalCount
+                    ? 'Fully Complied'
+                    : 'In Progress';
+                const complianceClass = uploadedCount === totalCount
+                    ? ['border-emerald-200', 'bg-emerald-50', 'text-emerald-800']
+                    : ['border-amber-200', 'bg-amber-50', 'text-amber-900'];
+                table.querySelectorAll('[data-compliance-status]').forEach((badge) => {
+                    badge.textContent = complianceStatus;
+                    badge.classList.remove(
+                        'border-emerald-200', 'bg-emerald-50', 'text-emerald-800',
+                        'border-amber-200', 'bg-amber-50', 'text-amber-900'
+                    );
+                    badge.classList.add(...complianceClass);
+                });
+            } catch (error) {
+                status.textContent = error.message || 'Unable to upload this attachment.';
+                status.classList.add('text-rose-700');
+            } finally {
+                button.disabled = false;
+            }
+        });
     });
 
     if (!config.folder || !editor) return;

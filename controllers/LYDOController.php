@@ -236,27 +236,12 @@ class LYDOController {
             $database = new Database();
             $db = $database->connect();
 
-            $documentsStmt = $db->prepare("SELECT form_data, session_minutes_path, attendance_records_path, post_activity_reports_path, financial_reports_path FROM reports WHERE id = :id AND status = 'pending' LIMIT 1");
+            $documentsStmt = $db->prepare("SELECT form_data FROM reports WHERE id = :id AND status = 'pending' LIMIT 1");
             $documentsStmt->execute([':id' => $report_id]);
             $documents = $documentsStmt->fetch(PDO::FETCH_ASSOC);
             if (!$documents) {
                 echo json_encode(['success' => false, 'message' => 'MAR not found or it is no longer pending review.']);
                 return;
-            }
-
-            if ($action === 'approve') {
-                $requiredDocuments = ['session_minutes_path', 'attendance_records_path', 'post_activity_reports_path', 'financial_reports_path'];
-                $missingDocument = false;
-                foreach ($requiredDocuments as $field) {
-                    if (!isset($documents[$field]) || trim((string)$documents[$field]) === '') {
-                        $missingDocument = true;
-                        break;
-                    }
-                }
-                if ($missingDocument) {
-                    echo json_encode(['success' => false, 'message' => 'Cannot approve this MAR until all four required documents are uploaded.']);
-                    return;
-                }
             }
 
             $new_status = ($action === 'approve') ? 'reviewed' : 'returned';

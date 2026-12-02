@@ -36,7 +36,16 @@
     color: rgba(255, 255, 255, 0.78) !important;
 }
 
+.dashboard-shell #appSidebar nav button {
+    color: rgba(255, 255, 255, 0.78) !important;
+}
+
 .dashboard-shell #appSidebar nav a:hover {
+    background-color: rgba(255, 255, 255, 0.12) !important;
+    color: #FFFFFF !important;
+}
+
+.dashboard-shell #appSidebar nav button:hover {
     background-color: rgba(255, 255, 255, 0.12) !important;
     color: #FFFFFF !important;
 }
@@ -46,7 +55,16 @@
     color: var(--c-primary) !important;
 }
 
+.dashboard-shell #appSidebar nav button[class~="bg-slate-100"] {
+    background-color: var(--c-accent) !important;
+    color: var(--c-primary) !important;
+}
+
 .dashboard-shell #appSidebar nav a[class~="bg-slate-100"] svg {
+    color: var(--c-primary) !important;
+}
+
+.dashboard-shell #appSidebar nav button[class~="bg-slate-100"] svg {
     color: var(--c-primary) !important;
 }
 

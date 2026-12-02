@@ -65,6 +65,7 @@ class Project {
         $this->description = htmlspecialchars(strip_tags($this->description));
         $this->budget_category = htmlspecialchars(strip_tags($this->budget_category));
         $this->budget = htmlspecialchars(strip_tags($this->budget));
+        $this->contractor = htmlspecialchars(strip_tags($this->contractor ?? ''));
 
         $this->conn->beginTransaction();
         try {

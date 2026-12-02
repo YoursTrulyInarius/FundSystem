@@ -1,6 +1,7 @@
 <?php
 require_once 'core/Database.php';
 require_once 'controllers/PublicController.php';
+require_once 'models/AnnualDocuments.php';
 
 class LYDOAnnualController {
     private $statusFields = [
@@ -73,14 +74,17 @@ class LYDOAnnualController {
             $_SESSION['lydo_annual_csrf_token'] = bin2hex(random_bytes(32));
         }
 
-        $rawYear = $_GET['year'] ?? '2027';
+        $currentYear = (int) date('Y');
+        $rawYear = $_GET['year'] ?? $currentYear;
         $year = is_string($rawYear) ? filter_var($rawYear, FILTER_VALIDATE_INT) : false;
         if ($year === false || $year < 2000 || $year > 2100) {
-            $year = 2027;
+            $year = $currentYear;
         }
 
         $barangays = [];
         $records = [];
+        $annualDocuments = AnnualDocuments::attachments($year);
+        $annualAttachments = [];
         $trackerAvailable = false;
         $loadError = '';
         $database = new Database();
@@ -96,6 +100,52 @@ class LYDOAnnualController {
                 foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $record) {
                     $records[$record['barangay_name']] = $record;
                 }
+                $councilStatement = $db->query(
+                    "SELECT id, barangay_name FROM users WHERE role = 'sk_admin' AND barangay_name IS NOT NULL"
+                );
+                foreach ($councilStatement->fetchAll(PDO::FETCH_ASSOC) as $council) {
+                    $ownerId = (int) $council['id'];
+                    $councilRoot = dirname(__DIR__) . '/uploads/annual/' . $ownerId;
+                    if (!is_dir($councilRoot)) {
+                        continue;
+                    }
+                    $folders = scandir($councilRoot);
+                    if ($folders === false) {
+                        error_log('Unable to read Annual folders for SK Council user ' . $ownerId . '.');
+                        continue;
+                    }
+                    foreach ($folders as $folder) {
+                        $folderDirectory = $councilRoot . DIRECTORY_SEPARATOR . $folder;
+                        if ($folder === '.' || $folder === '..' || !is_dir($folderDirectory) ||
+                            is_link($folderDirectory) ||
+                            AnnualDocuments::folderYear($folder, (int) date('Y')) !== (int) $year) {
+                            continue;
+                        }
+                        foreach ($annualDocuments as $documentKey => $document) {
+                            $barangay = $council['barangay_name'];
+                            foreach (AnnualDocuments::findAttachments($folderDirectory, $documentKey, $year) as $path) {
+                                $modifiedAt = filemtime($path);
+                                if ($modifiedAt === false) {
+                                    continue;
+                                }
+                                $annualAttachments[$barangay][$documentKey][] = [
+                                    'ownerId' => $ownerId,
+                                    'folder' => $folder,
+                                    'file' => basename($path),
+                                    'modifiedAt' => $modifiedAt
+                                ];
+                            }
+                        }
+                    }
+                }
+                foreach ($annualAttachments as $barangay => $documents) {
+                    foreach ($documents as $documentKey => $attachments) {
+                        usort($attachments, static function($left, $right) {
+                            return $right['modifiedAt'] <=> $left['modifiedAt'];
+                        });
+                        $annualAttachments[$barangay][$documentKey] = $attachments;
+                    }
+                }
                 $trackerAvailable = true;
             } catch (PDOException $exception) {
                 error_log('Unable to load LYDO annual records: ' . $exception->getMessage());
@@ -109,7 +159,6 @@ class LYDOAnnualController {
         }
 
         $page_title = $isReadOnly ? 'Annual' : 'LYDO Annual Tracker';
-        $currentYear = (int) date('Y');
         $yearOptions = range(max(2000, $currentYear - 5), min(2100, $currentYear + 10));
         if (!in_array($year, $yearOptions, true)) {
             $yearOptions[] = $year;
