@@ -44,17 +44,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function validateActivityRows() {
         activityRows.querySelectorAll('tr').forEach((row) => {
-            const description = row.querySelector('textarea');
-            const center = row.querySelector('[name$="[center]"]');
-            const amount = row.querySelector('[name$="[amount]"]');
-            const rowHasData = [...row.querySelectorAll('input, textarea')].some((field) => field.value.trim() !== '');
-            if (amount) {
-                const complete = description.value.trim() !== '' && center.value.trim() !== '' && amount.value.trim() !== '';
-                amount.setCustomValidity(rowHasData && !complete
-                    ? 'Complete the activity description, participation, and non-negative amount.'
-                    : '');
-            }
-
             const started = row.querySelector('[name$="[started]"]');
             const completed = row.querySelector('[name$="[completed]"]');
             if (completed) {
@@ -65,19 +54,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    function validateSessionDates() {
-        marForm.querySelectorAll('input[name^="sessions["][name$="[number]"]').forEach((number) => {
-            const date = number.closest('tr').querySelector('input[type="date"]');
-            date.setCustomValidity(Number(number.value) > 0 && !date.value
-                ? 'Enter the date for a session with a non-zero number.'
-                : '');
-        });
-    }
-
     marForm.addEventListener('input', (event) => {
         if (event.target.matches('[data-mar-text]')) validateMarTextField(event.target);
         if (event.target.name && event.target.name.indexOf('activities[') === 0) validateActivityRows();
-        if (event.target.name && event.target.name.indexOf('sessions[') === 0) validateSessionDates();
     });
 
     function addRow(container, templateId, index) {
@@ -146,9 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
             label.hidden = true;
         });
         Object.keys(files).forEach((field) => {
-            const input = marForm.querySelector(`[name="${field}"]`);
             const status = marForm.querySelector(`[data-existing-document="${field}"]`);
-            if (input) input.required = !files[field];
             if (status && files[field]) {
                 status.textContent = `Current file: ${String(files[field]).split(/[\\/]/).pop()} (leave blank to keep)`;
                 status.hidden = false;
@@ -168,7 +145,6 @@ document.addEventListener('DOMContentLoaded', () => {
         updateOtherImageStatus(0, 0);
         document.querySelector('#marModal #modal-title').textContent = 'Submit MAR';
         submitMarBtn.textContent = 'Submit MAR';
-        marForm.querySelectorAll('[data-required-document]').forEach((input) => { input.required = true; });
         marForm.querySelectorAll('[data-existing-document]').forEach((label) => {
             label.textContent = '';
             label.hidden = true;
@@ -259,7 +235,6 @@ document.addEventListener('DOMContentLoaded', () => {
         event.preventDefault();
         marForm.querySelectorAll('[data-mar-text]').forEach(validateMarTextField);
         validateActivityRows();
-        validateSessionDates();
         const existingImages = Number(marForm.dataset.existingOtherImages) || 0;
         const selectedImages = otherImagesInput ? otherImagesInput.files.length : 0;
         if (existingImages + selectedImages > 5) {
@@ -272,7 +247,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const firstInvalidField = marForm.querySelector(':invalid');
             marAlert.textContent = firstInvalidField && firstInvalidField.validationMessage
                 ? firstInvalidField.validationMessage
-                : 'Correct the invalid values and complete all required fields before submitting.';
+                : 'Correct any invalid values before submitting.';
             marAlert.classList.remove('hidden');
             if (firstInvalidField) {
                 firstInvalidField.scrollIntoView({ behavior: 'smooth', block: 'center' });

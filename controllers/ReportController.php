@@ -82,10 +82,14 @@ class ReportController {
             }
             $normalizedSessions[$type] = [];
             foreach (['number', 'present_male', 'present_female', 'absent_male', 'absent_female'] as $field) {
-                if (!array_key_exists($field, $row)) {
+                $raw = $row[$field] ?? '';
+                if ($raw === '') {
+                    $normalizedSessions[$type][$field] = '';
+                    continue;
+                }
+                if (!is_string($raw)) {
                     return false;
                 }
-                $raw = $row[$field];
                 $value = filter_var($raw, FILTER_VALIDATE_INT);
                 if ($value === false || $value < 0 || $value > 9999) {
                     return false;
@@ -96,10 +100,8 @@ class ReportController {
             if (!is_string($date) || !$this->isValidDate($date)) {
                 return false;
             }
-            if ($date === '') {
-                return false;
-            }
-            if ($month !== null && $year !== null && substr($date, 0, 7) !== sprintf('%04d-%02d', $year, $month)) {
+            if ($date !== '' && $month !== null && $year !== null &&
+                substr($date, 0, 7) !== sprintf('%04d-%02d', $year, $month)) {
                 return false;
             }
             $normalizedSessions[$type]['date'] = $date;
@@ -126,15 +128,16 @@ class ReportController {
             if (strlen($description) > 2000 || strlen($center) > 255) {
                 return false;
             }
-            if ($description === '' || $center === '' || !$this->isValidMarText($description) ||
-                !$this->isValidMarText($center) || !preg_match('/^\d{1,12}(\.\d{1,2})?$/', $amount) ||
-                $started === '' || $completed === '' || !$this->isValidDate($started) || !$this->isValidDate($completed) ||
+            if (($description !== '' && !$this->isValidMarText($description)) ||
+                ($center !== '' && !$this->isValidMarText($center)) ||
+                ($amount !== '' && !preg_match('/^\d{1,12}(\.\d{1,2})?$/', $amount)) ||
+                !$this->isValidDate($started) || !$this->isValidDate($completed) ||
                 ($started !== '' && $completed !== '' && $completed < $started)) {
                 return false;
             }
             if (($month !== null && $year !== null) &&
-                (substr($started, 0, 7) !== sprintf('%04d-%02d', $year, $month) ||
-                 substr($completed, 0, 7) !== sprintf('%04d-%02d', $year, $month))) {
+                (($started !== '' && substr($started, 0, 7) !== sprintf('%04d-%02d', $year, $month)) ||
+                 ($completed !== '' && substr($completed, 0, 7) !== sprintf('%04d-%02d', $year, $month)))) {
                 return false;
             }
             $normalizedActivities[] = [
@@ -145,10 +148,6 @@ class ReportController {
                 'completed' => $completed
             ];
         }
-        if (count($normalizedActivities) === 0) {
-            return false;
-        }
-
         $normalizedResolutions = [];
         foreach ($resolutions as $row) {
             if (!is_array($row)) {
@@ -168,10 +167,6 @@ class ReportController {
                 $normalizedResolutions[] = substr($description, 0, 2000);
             }
         }
-        if (count($normalizedResolutions) === 0) {
-            return false;
-        }
-
         $normalizedSignatories = [];
         foreach (['secretary', 'treasurer', 'chairperson'] as $field) {
             if (isset($signatories[$field]) && !is_string($signatories[$field])) {
@@ -181,7 +176,7 @@ class ReportController {
             if (strlen($value) > 150) {
                 return false;
             }
-            if ($value === '' || !$this->isValidMarText($value)) {
+            if ($value !== '' && !$this->isValidMarText($value)) {
                 return false;
             }
             $normalizedSignatories[$field] = substr($value, 0, 150);
@@ -199,7 +194,7 @@ class ReportController {
             if (strlen($value) > 150) {
                 return false;
             }
-            if ($value === '' || !$this->isValidMarText($value)) {
+            if ($value !== '' && !$this->isValidMarText($value)) {
                 return false;
             }
             $normalizedSignatories['kagawads'][] = substr($value, 0, 150);
@@ -208,7 +203,7 @@ class ReportController {
         if (strlen($otherDetails) > 1000) {
             return false;
         }
-        if ($otherDetails === '' || !$this->isValidMarText($otherDetails)) {
+        if ($otherDetails !== '' && !$this->isValidMarText($otherDetails)) {
             return false;
         }
 
@@ -295,17 +290,6 @@ class ReportController {
             return strncmp((string)$header, 'PK', 2) === 0;
         }
         return false;
-    }
-
-    private function storedDocumentExists($relativePath) {
-        if (!is_string($relativePath) || strpos($relativePath, 'uploads/mars/') !== 0) {
-            return false;
-        }
-        $absolutePath = realpath(__DIR__ . '/../' . $relativePath);
-        $uploadDirectory = realpath(__DIR__ . '/../uploads/mars');
-        return $absolutePath !== false && $uploadDirectory !== false &&
-            strpos($absolutePath, $uploadDirectory . DIRECTORY_SEPARATOR) === 0 &&
-            is_file($absolutePath);
     }
 
     private function saveUploadedImages($field, &$newFiles) {
@@ -433,13 +417,11 @@ class ReportController {
             ];
             foreach ($fileFields as $field => $property) {
                 $path = $this->saveUploadedDocument($field, $newFiles);
-                if ($path === null || $path === false) {
+                if ($path === false) {
                     foreach ($newFiles as $uploadedPath) {
                         $this->removeStoredDocument($uploadedPath);
                     }
-                    $this->respond(['success' => false, 'message' => $path === false
-                        ? "Invalid or failed upload for $field."
-                        : "Missing required document: $field."]);
+                    $this->respond(['success' => false, 'message' => "Invalid or failed upload for $field."]);
                 }
                 $report->$property = $path;
             }
@@ -481,7 +463,7 @@ class ReportController {
         }
         $formData = $this->normalizeFormData($month, $year);
         if ($formData === false) {
-            $this->respond(['success' => false, 'message' => 'Check the reporting period and complete all required MAR fields with valid values.']);
+            $this->respond(['success' => false, 'message' => 'Check the reporting period and correct any invalid MAR values.']);
         }
 
         $columns = [
@@ -514,18 +496,6 @@ class ReportController {
                 $this->respond(['success' => false, 'message' => "Invalid or failed upload for $field."]);
             }
             $paths[$column] = $uploadedPath !== null ? $uploadedPath : $report[$column];
-            if (empty($paths[$column])) {
-                foreach ($newFiles as $path) {
-                    $this->removeStoredDocument($path);
-                }
-                $this->respond(['success' => false, 'message' => "Upload the missing required document: $field."]);
-            }
-            if ($uploadedPath === null && !$this->storedDocumentExists($paths[$column])) {
-                foreach ($newFiles as $path) {
-                    $this->removeStoredDocument($path);
-                }
-                $this->respond(['success' => false, 'message' => "The existing required document is missing: $field. Upload a replacement."]);
-            }
         }
 
         $stmt = $db->prepare("UPDATE reports

@@ -9,23 +9,11 @@ $canApproveMars = ($_SESSION['role'] ?? '') === 'sk_fed';
 
 $selected_year = isset($_GET['year']) ? intval($_GET['year']) : date('Y');
 $selected_year = $selected_year > 2000 ? $selected_year : date('Y');
-$selected_quarter = isset($_GET['quarter']) ? intval($_GET['quarter']) : ceil(date('n') / 3);
-$selected_quarter = in_array($selected_quarter, [1, 2, 3, 4]) ? $selected_quarter : ceil(date('n') / 3);
-
-$quarter_months = [
-    1 => [1, 2, 3],
-    2 => [4, 5, 6],
-    3 => [7, 8, 9],
-    4 => [10, 11, 12]
-];
-$months = $quarter_months[$selected_quarter];
-$month_list = implode(', ', $months);
 
 $reportQuery = "SELECT r.*, u.barangay_name, u.full_name as submitter 
     FROM reports r 
     JOIN users u ON r.user_id = u.id 
-    WHERE MONTH(r.submitted_at) IN ($month_list) 
-      AND YEAR(r.submitted_at) = :year 
+    WHERE YEAR(r.submitted_at) = :year
     ORDER BY r.submitted_at DESC";
 $stmt = $db->prepare($reportQuery);
 $stmt->execute([':year' => $selected_year]);
@@ -39,16 +27,15 @@ $summaryQuery = "SELECT
     COUNT(DISTINCT u.barangay_name) AS barangay_count
     FROM reports r 
     JOIN users u ON r.user_id = u.id 
-    WHERE MONTH(r.submitted_at) IN ($month_list) 
-      AND YEAR(r.submitted_at) = :year";
+    WHERE YEAR(r.submitted_at) = :year";
 $summaryStmt = $db->prepare($summaryQuery);
 $summaryStmt->execute([':year' => $selected_year]);
 $summary = $summaryStmt->fetch(PDO::FETCH_ASSOC);
 
-$quarter_label = 'Q' . $selected_quarter . ' ' . $selected_year;
+$selected_period_label = (string)$selected_year;
 
 if (isset($_GET['export']) && $_GET['export'] === 'csv') {
-    $filename = sprintf('mar_consolidation_Q%d_%d.csv', $selected_quarter, $selected_year);
+    $filename = sprintf('mar_consolidation_%d.csv', $selected_year);
     header('Content-Type: text/csv');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     $output = fopen('php://output', 'w');
@@ -86,22 +73,16 @@ ob_start();
         </p>
     </div>
     <div class="flex flex-wrap gap-3 items-center">
-        <label class="text-sm text-slate-500">Quarter</label>
+        <label for="mar-filter-year" class="text-sm text-slate-500">Year</label>
         <form action="" method="get" class="flex flex-wrap gap-2 items-center">
-            <select name="quarter" class="px-3 py-2 border border-slate-200 rounded-xl bg-white text-sm text-slate-700 focus:outline-none focus:border-blue-500">
-                <option value="1" <?= $selected_quarter === 1 ? 'selected' : '' ?>>Q1</option>
-                <option value="2" <?= $selected_quarter === 2 ? 'selected' : '' ?>>Q2</option>
-                <option value="3" <?= $selected_quarter === 3 ? 'selected' : '' ?>>Q3</option>
-                <option value="4" <?= $selected_quarter === 4 ? 'selected' : '' ?>>Q4</option>
-            </select>
-            <select name="year" class="px-3 py-2 border border-slate-200 rounded-xl bg-white text-sm text-slate-700 focus:outline-none focus:border-blue-500">
+            <select id="mar-filter-year" name="year" class="px-3 py-2 border border-slate-200 rounded-xl bg-white text-sm text-slate-700 focus:outline-none focus:border-blue-500">
                 <?php for ($year = date('Y'); $year >= date('Y') - 3; $year--): ?>
                     <option value="<?= $year ?>" <?= $selected_year === $year ? 'selected' : '' ?>><?= $year ?></option>
                 <?php endfor; ?>
             </select>
             <button type="submit" class="btn-primary text-sm">Filter</button>
         </form>
-        <a href="?quarter=<?= $selected_quarter ?>&year=<?= $selected_year ?>&export=csv" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition">
+        <a href="?year=<?= $selected_year ?>&export=csv" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
             Export CSV
         </a>
@@ -111,7 +92,7 @@ ob_start();
 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
     <div class="card p-5 border border-slate-200 rounded-2xl bg-slate-50">
         <p class="text-xs uppercase tracking-[0.3em] text-slate-500 mb-2">Selected Period</p>
-        <p class="text-lg font-bold text-slate-900"><?= htmlspecialchars($quarter_label) ?></p>
+        <p class="text-lg font-bold text-slate-900"><?= htmlspecialchars($selected_period_label) ?></p>
     </div>
     <div class="card p-5 border border-slate-200 rounded-2xl bg-white">
         <p class="text-xs uppercase tracking-[0.3em] text-slate-500 mb-2">Total Submissions</p>

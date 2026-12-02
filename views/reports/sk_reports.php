@@ -16,7 +16,7 @@ ob_start();
 <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
     <div>
         <h2 class="text-xl font-bold text-slate-800">Monthly Accomplishment Reports (MAR)</h2>
-        <p class="text-sm text-slate-500">Complete the Annex 4 report and attach the four required supporting documents.</p>
+        <p class="text-sm text-slate-500">Submit the Annex 4 report with the information and supporting documents currently available. Only the reporting month and year are required.</p>
         <p class="mt-2 max-w-3xl rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
             The Monthly Accomplishment Report and supporting documents shall be submitted to the LYDO not later than the <strong>10th day of the succeeding month</strong>, unless otherwise prescribed by law or municipal policy.
         </p>
