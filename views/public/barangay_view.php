@@ -1,7 +1,7 @@
 <?php
 // views/public/barangay_view.php
 // Rendered by PublicController::barangayView()
-// Expected variables: $clean_name, $profile, $projects, $transactions,
+// Expected variables: $clean_name, $profile, $projects,
 //                     $benefits, $sk_official, $isPublicVisitor,
 //                     $total_budget, $utilization_rate
 ?>
@@ -312,7 +312,9 @@
         .project-details-dialog::backdrop { background: rgba(15, 23, 42, 0.62); backdrop-filter: blur(3px); }
         .project-modal-header {
             display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+            position: sticky; top: 0; z-index: 5;
             padding: 1.35rem 1.5rem; border-bottom: 1px solid var(--c-border);
+            background: var(--c-surface);
         }
         .project-modal-title { font: 800 1.25rem/1.35 'Outfit', sans-serif; color: var(--c-text); }
         .project-modal-close {
@@ -354,14 +356,29 @@
         .project-modal-detail { min-width: 0; padding: 0.85rem; border: 1px solid var(--c-border-subtle); border-radius: var(--radius-sm); background: #f8fafc; }
         .project-modal-detail dt { color: var(--c-text-muted); font-size: 0.65rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
         .project-modal-detail dd { margin-top: 0.25rem; color: var(--c-text); font-size: 0.84rem; font-weight: 600; overflow-wrap: anywhere; }
-        .project-modal-milestones { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--c-border); }
-        .project-modal-milestones h3 { margin-bottom: 0.65rem; font-size: 0.75rem; font-weight: 800; color: var(--c-text); }
-        .project-modal-milestones ul { display: flex; flex-wrap: wrap; gap: 0.45rem; list-style: none; }
-        .project-modal-milestones li { padding: 0.3rem 0.6rem; border: 1px solid var(--c-border); border-radius: 999px; background: #f8fafc; color: var(--c-text-sub); font-size: 0.7rem; font-weight: 700; }
+        .project-modal-resources { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--c-border); }
+        .project-modal-resources h3 { margin-bottom: 0.65rem; font-size: 0.75rem; font-weight: 800; color: var(--c-text); }
+        .project-modal-resources ul { display: grid; gap: 0.5rem; list-style: none; padding: 0; }
+        .project-modal-resources li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; padding: 0.65rem 0.75rem; border: 1px solid var(--c-border); border-radius: var(--radius-sm); background: #f8fafc; }
+        .project-modal-resource-copy { min-width: 0; }
+        .project-modal-resource-category { display: inline-flex; max-width: 100%; color: var(--c-text-muted); font-size: 0.62rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+        .project-modal-resource-title { margin-top: 0.2rem; color: var(--c-text); font-size: 0.76rem; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+        .project-modal-resource-detail { margin-top: 0.15rem; color: var(--c-text-muted); font-size: 0.68rem; overflow-wrap: anywhere; }
+        .project-modal-resource-link { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0.4rem 0.65rem; border: 1px solid var(--c-border); border-radius: 0.5rem; color: #1d4ed8; background: #fff; font-size: 0.68rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
+        .project-modal-resource-link:hover { background: #eff6ff; border-color: #bfdbfe; }
+        .project-modal-resource-empty { color: var(--c-text-muted); font-size: 0.75rem; }
+        .document-photo-dialog { position: fixed; max-width: 94vw; max-height: 92vh; margin: auto; padding: 0; overflow: visible; border: 0; background: transparent; }
+        .document-photo-dialog::backdrop { background: rgba(15, 23, 42, 0.88); }
+        .document-photo-dialog img { display: block; max-width: 94vw; max-height: 92vh; width: auto; height: auto; border-radius: 0.75rem; object-fit: contain; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.4); }
+        .document-photo-close { position: absolute; top: 0.65rem; right: 0.65rem; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 2.4rem; height: 2.4rem; border: 1px solid rgba(255,255,255,0.75); border-radius: 50%; color: #fff; background: rgba(15,23,42,0.72); cursor: pointer; }
+        .document-photo-close:hover { background: rgba(15,23,42,0.95); }
+        .document-photo-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
         @media (max-width: 520px) {
             .project-table th, .project-table td { padding: 0.75rem 0.65rem; }
             .project-modal-header, .project-modal-body { padding-right: 1rem; padding-left: 1rem; }
             .project-modal-details { grid-template-columns: 1fr; gap: 0.65rem; }
+            .project-modal-resources li { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 0.5rem; }
+            .project-modal-resource-link { justify-self: start; }
         }
 
         /* ════════ Badges (Light theme matching home.php) ════════ */
@@ -385,24 +402,6 @@
         .dot-recorded  { background: #059669; }
         .dot-reviewed  { background: #2563eb; }
         .dot-returned  { background: #dc2626; }
-
-        /* ════════ Table ════════ */
-        .tx-table { width: 100%; border-collapse: collapse; min-width: 560px; }
-        .tx-table th {
-            background: #f8fafc; padding: 0.85rem 1rem;
-            font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
-            letter-spacing: 0.08em; color: var(--c-text-muted); text-align: left;
-            border-bottom: 1px solid var(--c-border);
-        }
-        .tx-table td {
-            padding: 0.95rem 1rem; font-size: 0.85rem; color: var(--c-text-sub);
-            border-bottom: 1px solid var(--c-border-subtle); vertical-align: middle;
-        }
-        .tx-table tbody tr:last-child td { border-bottom: none; }
-        .tx-table tbody tr:hover { background: #f8fafc; }
-        .td-strong { font-weight: 700; color: var(--c-text); }
-        .td-small  { font-size: 0.74rem; color: var(--c-text-muted); margin-top: 0.15rem; }
-        .table-wrap { overflow-x: auto; }
 
         /* ════════ Official row ════════ */
         .official-row { display: flex; align-items: center; gap: 1rem; }
@@ -642,12 +641,8 @@
                                         'contractor' => (string) ($proj['contractor'] ?? ''),
                                         'owner' => (string) ($proj['owner_name'] ?? ''),
                                         'images' => is_array($proj['images'] ?? null) ? $proj['images'] : [],
-                                        'milestones' => array_map(static function($milestone) {
-                                            return [
-                                                'stage' => (string) ($milestone['stage'] ?? ''),
-                                                'dateAchieved' => (string) ($milestone['date_achieved'] ?? '')
-                                            ];
-                                        }, is_array($proj['milestones'] ?? null) ? $proj['milestones'] : [])
+                                        'lydoApproved' => !empty($proj['lydo_approved']),
+                                        'resources' => is_array($proj['resources'] ?? null) ? $proj['resources'] : []
                                     ];
                                     $projectJson = json_encode(
                                         $projectData,
@@ -682,74 +677,6 @@
                                 </tbody>
                             </table>
                         </div>
-                    <?php endif; ?>
-                </div>
-
-                <!-- Transactions -->
-                <div class="card">
-                    <p class="card-title">
-                        <span>Transaction Ledger</span>
-                        <span style="font-size:0.8rem;font-weight:700;color:var(--c-text-muted);"><?= count($transactions) ?> records</span>
-                    </p>
-                    <p style="font-size:0.82rem;color:var(--c-text-muted);margin:-0.35rem 0 1rem;line-height:1.55;">
-                        View issued LYDO review and SK Federation recording certificates alongside each transaction.
-                    </p>
-                    <?php if (empty($transactions)): ?>
-                        <div class="empty-box">No transactions recorded yet.</div>
-                    <?php else: ?>
-                    <div class="table-wrap">
-                        <table class="tx-table">
-                            <thead>
-                                <tr>
-                                    <th>Project</th>
-                                    <th>Type</th>
-                                    <th>Amount</th>
-                                    <th>Status</th>
-                                    <th>Date</th>
-                                    <th>Certificates</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($transactions as $tx):
-                                    $ts = $tx['status'] ?? 'pending';
-                                ?>
-                                <tr>
-                                    <td>
-                                        <div class="td-strong"><?= htmlspecialchars($tx['project_title'] ?? 'N/A') ?></div>
-                                        <div class="td-small">Ref: <?= htmlspecialchars($tx['reference_no'] ?? '—') ?></div>
-                                    </td>
-                                    <td><?= ($tx['type'] ?? '') === 'project_details' ? 'Project Details' : htmlspecialchars(ucfirst($tx['type'] ?? '—')) ?></td>
-                                    <td class="td-strong" style="color:var(--c-accent);font-family:'Outfit',sans-serif;">&#8369;<?= number_format($tx['amount'], 2) ?></td>
-                                    <td>
-                                        <span class="badge badge-<?= $ts ?>">
-                                            <span class="badge-dot dot-<?= $ts ?>"></span>
-                                            <?= htmlspecialchars($ts) ?>
-                                        </span>
-                                    </td>
-                                    <td><?= date('M d, Y', strtotime($tx['created_at'])) ?></td>
-                                    <td>
-                                        <?php if (!empty($tx['certificates'])): ?>
-                                            <div style="display:flex;flex-direction:column;align-items:flex-start;gap:0.4rem;">
-                                                <?php if (isset($tx['certificates']['review'])): ?>
-                                                    <a href="/FundSystem/certification?id=<?= (int) $tx['certificates']['review']['id'] ?>&amp;public=1" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:0.35rem;padding:0.35rem 0.6rem;border:1px solid #bfdbfe;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:0.72rem;font-weight:700;text-decoration:none;white-space:nowrap;">
-                                                        LYDO Review Certificate
-                                                    </a>
-                                                <?php endif; ?>
-                                                <?php if (isset($tx['certificates']['recording'])): ?>
-                                                    <a href="/FundSystem/certification?id=<?= (int) $tx['certificates']['recording']['id'] ?>&amp;public=1" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:0.35rem;padding:0.35rem 0.6rem;border:1px solid #a7f3d0;border-radius:999px;background:#ecfdf5;color:#047857;font-size:0.72rem;font-weight:700;text-decoration:none;white-space:nowrap;">
-                                                        SK Federation Recording
-                                                    </a>
-                                                <?php endif; ?>
-                                            </div>
-                                        <?php else: ?>
-                                            <span class="td-small">Not issued</span>
-                                        <?php endif; ?>
-                                    </td>
-                                </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
                     <?php endif; ?>
                 </div>
 
@@ -861,11 +788,20 @@
                 <div class="project-modal-detail"><dt>Contractor</dt><dd id="projectModalContractor"></dd></div>
                 <div class="project-modal-detail"><dt>Project owner</dt><dd id="projectModalOwner"></dd></div>
             </dl>
-            <div id="projectModalMilestones" class="project-modal-milestones" hidden>
-                <h3>Project milestones</h3>
-                <ul id="projectModalMilestoneList"></ul>
+            <div id="projectModalResources" class="project-modal-resources" hidden>
+                <h3>Certificates and documents</h3>
+                <ul id="projectModalResourceList"></ul>
             </div>
         </div>
+    </dialog>
+
+    <dialog id="documentPhotoDialog" class="document-photo-dialog" aria-label="Document photo preview">
+        <button id="documentPhotoClose" class="document-photo-close" type="button" aria-label="Close photo preview">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/>
+            </svg>
+        </button>
+        <img id="documentPhotoImage" src="" alt="">
     </dialog>
 
     <script>
@@ -920,7 +856,10 @@
         (() => {
             const dialog = document.getElementById('projectDetailsDialog');
             const closeButton = document.getElementById('projectModalClose');
-            if (!dialog || !closeButton) return;
+            const photoDialog = document.getElementById('documentPhotoDialog');
+            const photoCloseButton = document.getElementById('documentPhotoClose');
+            const photoImage = document.getElementById('documentPhotoImage');
+            if (!dialog || !closeButton || !photoDialog || !photoCloseButton || !photoImage) return;
             const gallery = document.getElementById('projectModalGallery');
             const galleryImage = document.getElementById('projectModalImage');
             const galleryDots = document.getElementById('projectGalleryDots');
@@ -1004,13 +943,6 @@
                     ? value
                     : new Intl.DateTimeFormat('en-PH', { year: 'numeric', month: 'short', day: 'numeric' }).format(date);
             };
-            const milestoneLabels = {
-                planning: 'Planning',
-                lydo_approved: 'LYDO approved',
-                sk_fed_approved: 'SK Federation approved',
-                final: 'Final'
-            };
-
             function openProject(row) {
                 const project = JSON.parse(row.dataset.project);
                 showGallery(project.images);
@@ -1044,19 +976,54 @@
                 statusDot.className = 'badge-dot dot-' + status;
                 text('projectModalStatusLabel', project.statusLabel, 'Planned');
 
-                const milestoneSection = document.getElementById('projectModalMilestones');
-                const milestoneList = document.getElementById('projectModalMilestoneList');
-                milestoneList.replaceChildren();
-                (Array.isArray(project.milestones) ? project.milestones : []).forEach((milestone) => {
-                    if (!milestone || typeof milestone.stage !== 'string' || milestone.stage === '') return;
+                const resourceSection = document.getElementById('projectModalResources');
+                const resourceList = document.getElementById('projectModalResourceList');
+                resourceList.replaceChildren();
+                resourceSection.hidden = project.lydoApproved !== true;
+                (Array.isArray(project.resources) ? project.resources : []).forEach((resource) => {
+                    if (!resource || typeof resource.category !== 'string' ||
+                        typeof resource.label !== 'string' || typeof resource.action !== 'string' ||
+                        typeof resource.kind !== 'string' || typeof resource.url !== 'string') return;
                     const item = document.createElement('li');
-                    const label = milestoneLabels[milestone.stage] || milestone.stage;
-                    item.textContent = milestone.dateAchieved
-                        ? label + ' · ' + formatDate(milestone.dateAchieved)
-                        : label;
-                    milestoneList.appendChild(item);
+                    const copy = document.createElement('div');
+                    copy.className = 'project-modal-resource-copy';
+                    const category = document.createElement('span');
+                    category.className = 'project-modal-resource-category';
+                    category.textContent = resource.category;
+                    const title = document.createElement('p');
+                    title.className = 'project-modal-resource-title';
+                    title.textContent = resource.label;
+                    copy.append(category, title);
+                    if (typeof resource.detail === 'string' && resource.detail !== '') {
+                        const detail = document.createElement('p');
+                        detail.className = 'project-modal-resource-detail';
+                        detail.textContent = resource.detail;
+                        copy.appendChild(detail);
+                    }
+                    const link = document.createElement('a');
+                    link.className = 'project-modal-resource-link';
+                    link.href = resource.url;
+                    link.textContent = resource.action;
+                    if (resource.kind === 'photo') {
+                        link.addEventListener('click', (event) => {
+                            event.preventDefault();
+                            photoImage.src = resource.url;
+                            photoImage.alt = resource.label;
+                            photoDialog.showModal();
+                        });
+                    } else {
+                        link.target = '_blank';
+                        link.rel = 'noopener noreferrer';
+                    }
+                    item.append(copy, link);
+                    resourceList.appendChild(item);
                 });
-                milestoneSection.hidden = milestoneList.childElementCount === 0;
+                if (project.lydoApproved === true && resourceList.childElementCount === 0) {
+                    const emptyState = document.createElement('li');
+                    emptyState.className = 'project-modal-resource-empty';
+                    emptyState.textContent = 'No certificates or documents are available yet.';
+                    resourceList.appendChild(emptyState);
+                }
                 dialog.showModal();
             }
 
@@ -1073,6 +1040,14 @@
             galleryPrevious.addEventListener('click', () => moveGallery(-1));
             galleryNext.addEventListener('click', () => moveGallery(1));
             closeButton.addEventListener('click', () => dialog.close());
+            photoCloseButton.addEventListener('click', () => photoDialog.close());
+            photoDialog.addEventListener('click', (event) => {
+                if (event.target === photoDialog) photoDialog.close();
+            });
+            photoDialog.addEventListener('close', () => {
+                photoImage.removeAttribute('src');
+                photoImage.alt = '';
+            });
             dialog.addEventListener('click', (event) => {
                 if (event.target === dialog) dialog.close();
             });

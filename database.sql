@@ -186,6 +186,14 @@ CREATE TABLE lydo_annual_records (
     FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
 );
 
+CREATE TABLE lydo_annual_upload_reviews (
+    year SMALLINT NOT NULL,
+    barangay_name VARCHAR(100) NOT NULL,
+    document_key VARCHAR(32) NOT NULL,
+    acknowledged_at INT UNSIGNED NOT NULL,
+    PRIMARY KEY (year, barangay_name, document_key)
+);
+
 -- Insert default LYDO and SK Federation users
 INSERT INTO users (username, password, role, full_name, barangay_name, email) VALUES
 ('lydo_admin', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'lydo', 'LYDO OFFICE', NULL, 'lydo_admin@example.com'),

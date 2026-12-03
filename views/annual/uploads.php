@@ -17,6 +17,18 @@ $complianceStatus = $uploadedCount === $totalDocuments
 $complianceStatusClass = $complianceStatus === 'Fully Complied'
     ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
     : 'border-amber-200 bg-amber-50 text-amber-900';
+$reviewStatusPresentation = static function($status, $available) {
+    if (!$available) {
+        return ['label' => 'Unavailable', 'class' => 'border-amber-200 bg-amber-50 text-amber-800'];
+    }
+    if ($status === 'Complete') {
+        return ['label' => 'Complied', 'class' => 'border-amber-300 bg-amber-100 text-amber-900'];
+    }
+    if (in_array($status, ['With Correction', 'Lacking'], true)) {
+        return ['label' => $status, 'class' => 'border-rose-200 bg-rose-50 text-rose-800'];
+    }
+    return ['label' => 'Not set', 'class' => 'border-slate-200 bg-slate-100 text-slate-600'];
+};
 ?>
 
 <section class="space-y-5">
@@ -84,11 +96,20 @@ $complianceStatusClass = $complianceStatus === 'Fully Complied'
                             <?php foreach ($annualDocuments as $documentKey => $document): ?>
                                 <?php
                                     $hasAttachment = !empty($folderAttachments[$documentKey]);
+                                    $reviewStatus = $reviewStatusPresentation(
+                                        $lydoAnnualRecord[$document['statusField']] ?? '',
+                                        $reviewDataAvailable
+                                    );
                                     $accept = $document['kind'] === 'photo'
                                         ? 'image/jpeg,image/png,image/webp'
                                         : '.pdf,.doc,.docx,.xls,.xlsx';
                                 ?>
                                 <td class="border border-slate-200 p-2 align-top">
+                                    <div class="mb-2 text-center">
+                                        <span data-lydo-review-status class="inline-flex rounded-full border px-2 py-1 text-[9px] font-bold <?= $reviewStatus['class'] ?>">
+                                            LYDO: <?= htmlspecialchars($reviewStatus['label'], ENT_QUOTES, 'UTF-8') ?>
+                                        </span>
+                                    </div>
                                     <div data-attachment-links class="<?= $hasAttachment ? '' : 'hidden' ?>" <?= $hasAttachment ? '' : 'hidden' ?>>
                                         <?php foreach ($folderAttachments[$documentKey] ?? [] as $attachmentIndex => $attachmentPath): ?>
                                             <?php

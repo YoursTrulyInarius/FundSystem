@@ -1,5 +1,6 @@
 <?php
 require_once 'models/AnnualDocuments.php';
+require_once 'core/Database.php';
 
 class AnnualController {
     private $formKeys = ['abyip', 'annual_budget', 'cbydp'];
@@ -59,7 +60,8 @@ class AnnualController {
             }
             foreach (['rowOperations' => 1048575, 'columnOperations' => 16383] as $key => $maxIndex) {
                 $operations = $sheetLayout[$key] ?? [];
-                if (count($operations) > 200) {
+                $maxOperations = $key === 'rowOperations' ? 1000 : 200;
+                if (count($operations) > $maxOperations) {
                     return false;
                 }
                 foreach ($operations as $operation) {
@@ -101,7 +103,8 @@ class AnnualController {
             }
             foreach (['rows' => 1048575, 'columns' => 16383] as $key => $maxIndex) {
                 $items = $sheetLayout[$key] ?? [];
-                if (count($items) > 100) {
+                $maxItems = $key === 'rows' ? 1000 : 100;
+                if (count($items) > $maxItems) {
                     return false;
                 }
                 foreach ($items as $index) {
@@ -112,7 +115,8 @@ class AnnualController {
             }
             foreach (['rowHeights' => [12, 600], 'columnWidths' => [16, 1200]] as $key => $limits) {
                 $items = $sheetLayout[$key] ?? [];
-                if (count($items) > 200) {
+                $maxItems = $key === 'rowHeights' ? 1000 : 200;
+                if (count($items) > $maxItems) {
                     return false;
                 }
                 foreach ($items as $index => $size) {
@@ -325,7 +329,7 @@ class AnnualController {
     }
 
     public function uploads() {
-        $this->requireAnnualPageAccess();
+        $this->requireCouncil();
         if (empty($_SESSION['annual_csrf_token'])) {
             $_SESSION['annual_csrf_token'] = bin2hex(random_bytes(32));
         }
@@ -380,6 +384,8 @@ class AnnualController {
         }
 
         $remarks = '';
+        $lydoAnnualRecord = [];
+        $reviewDataAvailable = false;
         $remarksLoadError = '';
         require_once 'core/Database.php';
         $database = new Database();
@@ -388,26 +394,27 @@ class AnnualController {
         $connectionOutput = ob_get_clean();
         if ($db instanceof PDO) {
             try {
-                $remarksStatement = $db->prepare(
-                    'SELECT remarks FROM lydo_annual_records WHERE year = :year AND barangay_name = :barangay_name LIMIT 1'
+                $annualRecordStatement = $db->prepare(
+                    'SELECT * FROM lydo_annual_records WHERE year = :year AND barangay_name = :barangay_name LIMIT 1'
                 );
-                $remarksStatement->execute([
+                $annualRecordStatement->execute([
                     ':year' => (int) $year,
                     ':barangay_name' => $_SESSION['barangay_name'] ?? ''
                 ]);
-                $savedRemarks = $remarksStatement->fetchColumn();
-                if (is_string($savedRemarks)) {
-                    $remarks = $savedRemarks;
+                $lydoAnnualRecord = $annualRecordStatement->fetch(PDO::FETCH_ASSOC) ?: [];
+                $reviewDataAvailable = true;
+                if (is_string($lydoAnnualRecord['remarks'] ?? null)) {
+                    $remarks = $lydoAnnualRecord['remarks'];
                 }
             } catch (PDOException $exception) {
-                error_log('Unable to load LYDO remarks for Annual uploads: ' . $exception->getMessage());
-                $remarksLoadError = 'LYDO remarks are unavailable. Please try again later.';
+                error_log('Unable to load LYDO annual review for Annual uploads: ' . $exception->getMessage());
+                $remarksLoadError = 'LYDO review statuses and remarks are unavailable. Please try again later.';
             }
         } else {
             if ($connectionOutput !== '') {
-                error_log('Unable to connect to the annual remarks database: ' . strip_tags($connectionOutput));
+                error_log('Unable to connect to the LYDO annual review database: ' . strip_tags($connectionOutput));
             }
-            $remarksLoadError = 'LYDO remarks are unavailable right now.';
+            $remarksLoadError = 'LYDO review statuses and remarks are unavailable right now.';
         }
 
         $yearOptions = range(max(2000, $currentYear - 5), min(2100, $currentYear + 10));
@@ -625,18 +632,49 @@ class AnnualController {
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
+        $isPublicProjectRequest = ($_GET['public'] ?? '') === '1';
         $role = $_SESSION['role'] ?? '';
-        if (!isset($_SESSION['user_id']) || !in_array($role, ['sk_admin', 'lydo', 'sk_fed'], true)) {
+        if (!$isPublicProjectRequest &&
+            (!isset($_SESSION['user_id']) || !in_array($role, ['sk_admin', 'lydo', 'sk_fed'], true))) {
             http_response_code(403);
             exit('Unauthorized access.');
         }
 
-        $ownerId = filter_var($_GET['owner_id'] ?? $_SESSION['user_id'], FILTER_VALIDATE_INT);
+        $ownerId = filter_var($_GET['owner_id'] ?? ($_SESSION['user_id'] ?? null), FILTER_VALIDATE_INT);
         $folder = $_GET['folder'] ?? '';
         $documentKey = $_GET['document'] ?? '';
         if ($ownerId === false || $ownerId < 1 || !is_string($folder) || !is_string($documentKey)) {
             http_response_code(404);
             exit('Attachment not found.');
+        }
+        if ($isPublicProjectRequest) {
+            $projectId = filter_var($_GET['project_id'] ?? null, FILTER_VALIDATE_INT);
+            if ($projectId === false || $projectId < 1) {
+                http_response_code(404);
+                exit('Attachment not found.');
+            }
+            $database = new Database();
+            $db = $database->connect();
+            if (!$db instanceof PDO) {
+                http_response_code(503);
+                exit('Annual attachment access is temporarily unavailable.');
+            }
+            $approvalStatement = $db->prepare(
+                "SELECT p.user_id, p.start_date, p.created_at, p.abyip_code
+                 FROM projects p
+                 JOIN project_milestones m ON m.project_id = p.id AND m.stage = 'lydo_approved'
+                 WHERE p.id = :project_id
+                 LIMIT 1"
+            );
+            $approvalStatement->execute([':project_id' => $projectId]);
+            $approvedProject = $approvalStatement->fetch(PDO::FETCH_ASSOC);
+            $projectYear = $approvedProject ? AnnualDocuments::projectYear($approvedProject) : null;
+            if (!$approvedProject || (int) $approvedProject['user_id'] !== $ownerId ||
+                $projectYear === null ||
+                AnnualDocuments::folderYear($folder, (int) date('Y')) !== $projectYear) {
+                http_response_code(404);
+                exit('Attachment not found.');
+            }
         }
         if ($role === 'sk_admin' && $ownerId !== (int) $_SESSION['user_id']) {
             http_response_code(403);

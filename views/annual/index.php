@@ -3,17 +3,136 @@ $annual_templates = [
     'abyip' => [
         'title' => 'Annual Barangay Youth Investment Program (ABYIP)',
         'file' => 'ABYIP-2025.xlsx',
-        'sheets' => ['ABYIP']
+        'sheets' => ['ABYIP'],
+        'pages' => [
+            ['sheet' => 'ABYIP', 'label' => 'Page 01', 'startRow' => 1, 'endRow' => 25],
+            ['sheet' => 'ABYIP', 'label' => 'Page 02', 'startRow' => 26, 'endRow' => 52],
+            ['sheet' => 'ABYIP', 'label' => 'Page 03', 'startRow' => 53, 'endRow' => 78],
+            ['sheet' => 'ABYIP', 'label' => 'Page 04', 'startRow' => 79, 'endRow' => 104]
+        ],
+        'tableCopies' => [
+            [
+                'id' => 'abyip-page-01',
+                'pageLabel' => 'Page 01',
+                'sheet' => 'ABYIP',
+                'sourceStartRow' => 12,
+                'sourceEndRow' => 20,
+                'headerRows' => [12, 13],
+                'insertAfterSource' => true,
+                'gapRows' => 4,
+                'copies' => 6
+            ],
+            [
+                'id' => 'abyip-page-02',
+                'pageLabel' => 'Page 02',
+                'sheet' => 'ABYIP',
+                'sourceStartRow' => 37,
+                'sourceEndRow' => 40,
+                'headerRows' => [37, 38],
+                'insertAfterSource' => true,
+                'gapRows' => 4,
+                'copies' => 6
+            ],
+            [
+                'id' => 'abyip-page-03',
+                'pageLabel' => 'Page 03',
+                'sheet' => 'ABYIP',
+                'sourceStartRow' => 64,
+                'sourceEndRow' => 70,
+                'headerRows' => [64, 65],
+                'insertAfterSource' => true,
+                'gapRows' => 4,
+                'copies' => 6
+            ],
+            [
+                'id' => 'abyip-page-04',
+                'pageLabel' => 'Page 04',
+                'sheet' => 'ABYIP',
+                'sourceStartRow' => 90,
+                'sourceEndRow' => 99,
+                'headerRows' => [90, 91],
+                'insertAfterSource' => true,
+                'gapRows' => 4,
+                'copies' => 6,
+                'legacyCopyRowCount' => 15
+            ]
+        ]
     ],
     'annual_budget' => [
         'title' => 'Annual SK Budget',
         'file' => 'ANNUAL-SK-BUDGET-2025.xlsx',
-        'sheets' => ['SK Plan Page 01']
+        'sheets' => ['SK Plan Page 01', 'SK Plan Page 02'],
+        'tableCopies' => [
+            [
+                'id' => 'budget-page-02',
+                'pageLabel' => 'SK Plan Page 02',
+                'sheet' => 'SK Plan Page 02',
+                'sourceStartRow' => 40,
+                'sourceEndRow' => 79,
+                'insertAfterSource' => true,
+                'gapRows' => 4,
+                'copies' => 2,
+                'legacyCopyRowCount' => 40
+            ]
+        ]
     ],
     'cbydp' => [
         'title' => 'Comprehensive Barangay Youth Development Plan (CBYDP)',
         'file' => 'CBDYBP-2025.xlsx',
-        'sheets' => ['CBYDP']
+        'sheets' => ['CBYDP'],
+        'pages' => [
+            ['sheet' => 'CBYDP', 'label' => 'Page 01', 'startRow' => 1, 'endRow' => 27],
+            ['sheet' => 'CBYDP', 'label' => 'Page 02', 'startRow' => 28, 'endRow' => 53],
+            ['sheet' => 'CBYDP', 'label' => 'Page 03', 'startRow' => 54, 'endRow' => 76],
+            ['sheet' => 'CBYDP', 'label' => 'Page 04', 'startRow' => 77, 'endRow' => 102]
+        ],
+        'tableCopies' => [
+            [
+                'id' => 'cbydp-page-01',
+                'pageLabel' => 'Page 01',
+                'sheet' => 'CBYDP',
+                'sourceStartRow' => 12,
+                'sourceEndRow' => 20,
+                'headerRows' => [12, 13],
+                'insertAfterSource' => true,
+                'gapRows' => 4,
+                'copies' => 6
+            ],
+            [
+                'id' => 'cbydp-page-02',
+                'pageLabel' => 'Page 02',
+                'sheet' => 'CBYDP',
+                'sourceStartRow' => 39,
+                'sourceEndRow' => 42,
+                'headerRows' => [39, 40],
+                'insertAfterSource' => true,
+                'gapRows' => 4,
+                'copies' => 6
+            ],
+            [
+                'id' => 'cbydp-page-03',
+                'pageLabel' => 'Page 03',
+                'sheet' => 'CBYDP',
+                'sourceStartRow' => 64,
+                'sourceEndRow' => 68,
+                'headerRows' => [64, 65],
+                'insertAfterSource' => true,
+                'gapRows' => 4,
+                'copies' => 6
+            ],
+            [
+                'id' => 'cbydp-page-04',
+                'pageLabel' => 'Page 04',
+                'sheet' => 'CBYDP',
+                'sourceStartRow' => 89,
+                'sourceEndRow' => 98,
+                'headerRows' => [89, 90],
+                'insertAfterSource' => true,
+                'gapRows' => 4,
+                'copies' => 6,
+                'legacyCopyRowCount' => 13
+            ]
+        ]
     ]
 ];
 $annual_config = [
@@ -425,6 +544,7 @@ $annual_config = [
                     <?php if (!$isReadOnly): ?>
                     <div class="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white p-3">
                         <div class="flex flex-wrap gap-2">
+                            <button type="button" id="annualAddTableButton" class="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50" disabled>Add another table</button>
                             <button type="button" id="annualAddRowAboveButton" class="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Add row above</button>
                             <button type="button" id="annualAddRowButton" class="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Add row below</button>
                             <button type="button" id="annualAddColumnBeforeButton" class="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Add column left</button>
@@ -468,4 +588,4 @@ window.annualWorkspaceConfig = <?= json_encode($annual_config, JSON_HEX_TAG | JS
 </script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
-<script src="assets/js/annual-editor.js" defer></script>
+<script src="assets/js/annual-editor.js?v=annual-table-copies-10" defer></script>

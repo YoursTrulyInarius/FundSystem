@@ -126,4 +126,33 @@ class AnnualDocuments {
         }
         return (int) $defaultYear;
     }
+
+    public static function projectYear($project) {
+        $startDate = $project['start_date'] ?? null;
+        if (is_string($startDate) && preg_match('/^(\d{4})/', $startDate, $matches)) {
+            $year = (int) $matches[1];
+            if ($year >= 2000 && $year <= 2150) {
+                return $year;
+            }
+        }
+
+        $abyipCode = $project['abyip_code'] ?? null;
+        if (is_string($abyipCode) &&
+            preg_match('/(?:^|\D)(\d{4})(?:\D|$)/', $abyipCode, $matches)) {
+            $year = (int) $matches[1];
+            if ($year >= 2000 && $year <= 2150) {
+                return $year;
+            }
+        }
+
+        $createdAt = $project['created_at'] ?? null;
+        if (is_string($createdAt) && preg_match('/^(\d{4})/', $createdAt, $matches)) {
+            $year = (int) $matches[1];
+            if ($year >= 2000 && $year <= 2150) {
+                return $year;
+            }
+        }
+
+        return null;
+    }
 }

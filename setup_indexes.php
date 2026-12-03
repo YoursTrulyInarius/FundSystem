@@ -87,6 +87,38 @@ try {
     echo "✗ Error creating lydo_annual_records: " . htmlspecialchars($e->getMessage()) . "<br>";
 }
 
+try {
+    $db->exec("CREATE TABLE IF NOT EXISTS lydo_annual_upload_reviews (
+        year SMALLINT NOT NULL,
+        barangay_name VARCHAR(100) NOT NULL,
+        document_key VARCHAR(32) NOT NULL,
+        acknowledged_at INT UNSIGNED NOT NULL,
+        PRIMARY KEY (year, barangay_name, document_key)
+    )");
+    $annualReviewDocumentKeys = [
+        'resolution_abyip',
+        'resolution_cbydp',
+        'cbydp',
+        'abyip',
+        'annual_budget',
+        'annex_b',
+        'transmittal',
+        'annex_e'
+    ];
+    $reviewBaselineStatement = $db->prepare(
+        'INSERT IGNORE INTO lydo_annual_upload_reviews (year, barangay_name, document_key, acknowledged_at)
+         SELECT year, barangay_name, :document_key, UNIX_TIMESTAMP(updated_at)
+         FROM lydo_annual_records'
+    );
+    foreach ($annualReviewDocumentKeys as $documentKey) {
+        $reviewBaselineStatement->execute([':document_key' => $documentKey]);
+    }
+    echo "✓ Created or verified lydo_annual_upload_reviews.<br>";
+} catch (PDOException $e) {
+    $error_count++;
+    echo "✗ Error creating LYDO annual upload reviews: " . htmlspecialchars($e->getMessage()) . "<br>";
+}
+
 // Add structured MAR form data to reports created before the form redesign.
 try {
     $columnStmt = $db->query("SHOW COLUMNS FROM reports LIKE 'form_data'");

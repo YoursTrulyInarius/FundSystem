@@ -1,6 +1,7 @@
 <?php
 require_once 'core/Database.php';
 require_once 'views/reports/mar_helpers.php';
+require_once 'controllers/PublicController.php';
 
 $database = new Database();
 $db = $database->connect();
@@ -9,11 +10,106 @@ $canApproveMars = ($_SESSION['role'] ?? '') === 'sk_fed';
 
 $selected_year = isset($_GET['year']) ? intval($_GET['year']) : date('Y');
 $selected_year = $selected_year > 2000 ? $selected_year : date('Y');
+$csvCell = static function($value) {
+    $value = (string) $value;
+    return preg_match('/^[\s]*[=+\-@]/', $value) ? "'" . $value : $value;
+};
+
+if (isset($_GET['export']) && $_GET['export'] === 'barangay-summary') {
+    if (!$canReviewMars) {
+        http_response_code(403);
+        exit('Only LYDO can export the barangay MAR summary.');
+    }
+
+    $barangayMonths = [];
+    foreach (PublicController::getBarangayNames($db) as $barangayName) {
+        $barangayMonths[$barangayName] = [];
+    }
+    $monthlyReportQuery = $db->prepare(
+        "SELECT TRIM(REPLACE(u.barangay_name, 'Barangay ', '')) AS barangay_name, r.month
+         FROM reports r
+         JOIN users u ON r.user_id = u.id
+         WHERE r.year = :year AND u.role = 'sk_admin'
+         ORDER BY barangay_name, r.month"
+    );
+    $monthlyReportQuery->execute([':year' => $selected_year]);
+    foreach ($monthlyReportQuery->fetchAll(PDO::FETCH_ASSOC) as $monthlyReport) {
+        $barangayName = trim((string) $monthlyReport['barangay_name']);
+        if ($barangayName === '' || (int) $monthlyReport['month'] < 1 || (int) $monthlyReport['month'] > 12) {
+            continue;
+        }
+        if (!isset($barangayMonths[$barangayName])) {
+            $barangayMonths[$barangayName] = [];
+        }
+        $barangayMonths[$barangayName][(int) $monthlyReport['month']] = true;
+    }
+
+    uksort($barangayMonths, 'strnatcasecmp');
+    $completeBarangayCount = 0;
+    foreach ($barangayMonths as $submittedMonths) {
+        if (count($submittedMonths) === 12) {
+            $completeBarangayCount++;
+        }
+    }
+    $incompleteBarangayCount = count($barangayMonths) - $completeBarangayCount;
+    $filename = sprintf('mar_barangay_summary_%d.csv', $selected_year);
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    header('X-Content-Type-Options: nosniff');
+    $output = fopen('php://output', 'w');
+    if ($output === false) {
+        throw new RuntimeException('Unable to create the MAR summary export.');
+    }
+    fwrite($output, "\xEF\xBB\xBF");
+    fputcsv($output, ['MAR Barangay Submission Summary', $selected_year]);
+    fputcsv($output, ['Complete means all 12 monthly MARs were submitted for the selected reporting year.']);
+    fputcsv($output, ['Complete barangays', $completeBarangayCount]);
+    fputcsv($output, ['Incomplete barangays', $incompleteBarangayCount]);
+    fputcsv($output, []);
+    fputcsv($output, [
+        'Summary',
+        'Barangay',
+        'Months Submitted',
+        'Submitted Months',
+        'Missing Months',
+        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ]);
+
+    foreach ([true, false] as $isComplete) {
+        foreach ($barangayMonths as $barangayName => $submittedMonths) {
+            if ((count($submittedMonths) === 12) !== $isComplete) {
+                continue;
+            }
+            $submittedMonthNames = [];
+            $missingMonthNames = [];
+            $monthCells = [];
+            for ($month = 1; $month <= 12; $month++) {
+                $hasSubmission = isset($submittedMonths[$month]);
+                $monthCells[] = $hasSubmission ? 'Submitted' : 'Missing';
+                if ($hasSubmission) {
+                    $submittedMonthNames[] = date('F', mktime(0, 0, 0, $month, 1));
+                } else {
+                    $missingMonthNames[] = date('F', mktime(0, 0, 0, $month, 1));
+                }
+            }
+            fputcsv($output, array_map($csvCell, array_merge([
+                $isComplete ? 'Complete' : 'Incomplete',
+                $barangayName,
+                count($submittedMonths) . ' of 12',
+                implode(', ', $submittedMonthNames),
+                implode(', ', $missingMonthNames)
+            ], $monthCells)));
+        }
+    }
+    fclose($output);
+    exit;
+}
 
 $reportQuery = "SELECT r.*, u.barangay_name, u.full_name as submitter 
     FROM reports r 
     JOIN users u ON r.user_id = u.id 
-    WHERE YEAR(r.submitted_at) = :year
+    WHERE r.year = :year
     ORDER BY r.submitted_at DESC";
 $stmt = $db->prepare($reportQuery);
 $stmt->execute([':year' => $selected_year]);
@@ -24,10 +120,10 @@ $summaryQuery = "SELECT
     SUM(CASE WHEN r.status = 'reviewed' THEN 1 ELSE 0 END) AS reviewed_count,
     SUM(CASE WHEN r.status = 'returned' THEN 1 ELSE 0 END) AS returned_count,
     SUM(CASE WHEN r.status = 'pending' THEN 1 ELSE 0 END) AS pending_count,
-    COUNT(DISTINCT u.barangay_name) AS barangay_count
+    COUNT(DISTINCT TRIM(REPLACE(u.barangay_name, 'Barangay ', ''))) AS barangay_count
     FROM reports r 
     JOIN users u ON r.user_id = u.id 
-    WHERE YEAR(r.submitted_at) = :year";
+    WHERE r.year = :year";
 $summaryStmt = $db->prepare($summaryQuery);
 $summaryStmt->execute([':year' => $selected_year]);
 $summary = $summaryStmt->fetch(PDO::FETCH_ASSOC);
@@ -36,19 +132,23 @@ $selected_period_label = (string)$selected_year;
 
 if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     $filename = sprintf('mar_consolidation_%d.csv', $selected_year);
-    header('Content-Type: text/csv');
+    header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     $output = fopen('php://output', 'w');
-    fputcsv($output, ['Barangay', 'Submitter', 'Reporting Period', 'Status', 'Remarks', 'Submitted At (PHT)']);
+    if ($output === false) {
+        throw new RuntimeException('Unable to create the MAR export.');
+    }
+    fwrite($output, "\xEF\xBB\xBF");
+    fputcsv($output, array_map($csvCell, ['Barangay', 'Submitter', 'Reporting Period', 'Status', 'Remarks', 'Submitted At (PHT)']));
     foreach ($reports as $report) {
-        fputcsv($output, [
+        fputcsv($output, array_map($csvCell, [
             $report['barangay_name'] ?? '',
             $report['submitter'] ?? '',
             date('F', mktime(0, 0, 0, $report['month'], 10)) . ' ' . $report['year'],
             $report['status'],
             $report['remarks'] ?? '',
             date('Y-m-d H:i:s', strtotime($report['submitted_at'])) . ' PHT'
-        ]);
+        ]));
     }
     fclose($output);
     exit;
@@ -86,6 +186,12 @@ ob_start();
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
             Export CSV
         </a>
+        <?php if ($canReviewMars): ?>
+            <a href="?year=<?= $selected_year ?>&amp;export=barangay-summary" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16M8 6v12m8-12v12"/></svg>
+                Export Barangay Summary
+            </a>
+        <?php endif; ?>
     </div>
 </div>
 

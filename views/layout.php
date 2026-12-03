@@ -163,6 +163,16 @@ $role_label = ($_SESSION['role'] ?? '') === 'sk_admin'
                     foreach ($annualRecordStatement->fetchAll(PDO::FETCH_ASSOC) as $annualRecord) {
                         $annualRecordsByBarangay[$annualRecord['barangay_name']] = $annualRecord;
                     }
+                    $annualReviewStatement = $notification_connection->prepare(
+                        'SELECT barangay_name, document_key, acknowledged_at
+                         FROM lydo_annual_upload_reviews WHERE year = :year'
+                    );
+                    $annualReviewStatement->execute([':year' => $annualYear]);
+                    $annualReviewsByBarangay = [];
+                    foreach ($annualReviewStatement->fetchAll(PDO::FETCH_ASSOC) as $annualReview) {
+                        $annualReviewsByBarangay[$annualReview['barangay_name']][$annualReview['document_key']] =
+                            (int) $annualReview['acknowledged_at'];
+                    }
                     $councilStatement = $notification_connection->query(
                         "SELECT id, barangay_name FROM users WHERE role = 'sk_admin' AND barangay_name IS NOT NULL"
                     );
@@ -181,7 +191,6 @@ $role_label = ($_SESSION['role'] ?? '') === 'sk_admin'
                             continue;
                         }
                         $annualRecord = $annualRecordsByBarangay[$barangayName] ?? [];
-                        $reviewedAt = strtotime(is_string($annualRecord['updated_at'] ?? null) ? $annualRecord['updated_at'] : '') ?: 0;
                         $barangayHasPendingAnnual = false;
                         foreach ($folders as $folder) {
                             $folderDirectory = $councilRoot . DIRECTORY_SEPARATOR . $folder;
@@ -192,10 +201,12 @@ $role_label = ($_SESSION['role'] ?? '') === 'sk_admin'
                             }
                             foreach ($annualDocumentsForYear as $documentKey => $document) {
                                 $documentStatus = $annualRecord[$document['statusField']] ?? '';
+                                $documentReviewedAt =
+                                    $annualReviewsByBarangay[$barangayName][$documentKey] ?? 0;
                                 foreach (AnnualDocuments::findAttachments($folderDirectory, $documentKey, $annualYear) as $attachmentPath) {
                                     $uploadedAt = filemtime($attachmentPath);
                                     if ($uploadedAt !== false &&
-                                        ($documentStatus === '' || $uploadedAt > $reviewedAt)) {
+                                        ($documentStatus === '' || $uploadedAt > $documentReviewedAt)) {
                                         $barangayHasPendingAnnual = true;
                                         break 3;
                                     }

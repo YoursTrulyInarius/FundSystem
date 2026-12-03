@@ -28,9 +28,11 @@ The project uses **Semantic Versioning** (`MAJOR.MINOR.PATCH`): major versions i
 ### Unreleased
 
 - **Annual submissions:** Let SK Councils create year-based folders and upload the requested annual files and photos. Photo attachments are limited to five per document and open in a preview modal.
-- **LYDO annual review:** Show every barangay's uploaded annual attachment, mark uploads as present or missing, record remarks, and set document and overall statuses to Complied, With Correction, or Lacking. A sidebar badge flags barangays with annual uploads awaiting review. The tracker defaults to the current year.
+- **Annual planning workbooks:** Keep all four ABYIP and CBYDP continuation pages, plus both SK Plan pages, available in the editor. Each ABYIP and CBYDP page starts with seven matching tables: page titles and column headers remain, body cells are blank for entry, and four blank rows separate tables. Councils can add another table, insert rows or columns, and resize cells in the editor. The Annual SK Budget retains its three stacked table-and-sign-off forms and its borders and text formatting.
+- **LYDO annual review:** Show every barangay's uploaded annual attachment, mark uploads as present or missing, record remarks, and set document and overall statuses to Complied, With Correction, or Lacking. List the ten latest uploads with their barangay, document type, filename, and upload time; show each LYDO document status on the Council upload page. A sidebar badge flags barangays with annual uploads awaiting review. The tracker defaults to the current year.
 - **MAR submissions:** Allow submission without registered projects or uploaded attachments.
 - **Project registry:** Capture start date, finish date, and contractor during registration, and allow supporting documents in Project Details.
+- **Public project documents:** Replace milestones in funded-project details with approved transaction documents, LYDO and SK Federation certificates, and applicable annual attachments. Show and serve these resources only after LYDO approval.
 - **Council interface:** Hide the barangay name from the Council's own annual upload view and keep Annual navigation styling consistent.
 
 ### `2.4.0` — 2026-11-29
@@ -68,7 +70,7 @@ The project uses **Semantic Versioning** (`MAJOR.MINOR.PATCH`): major versions i
 - **User Management** – Allows one SK Council account per barangay through public registration and authenticated SK Council members to create and manage accounts for SK Barangay Councils, LYDO personnel, and SK Federation officers.
 - **User Authentication** – Allows authorized users to securely access the system using their assigned user accounts and role-based credentials.
 - **Project Registry and Profiling** – Allows SK Barangay Councils to register and manage SK-funded projects, including start and finish dates and contractor details. Project Details can include an optional supporting document.
-- **Annual Document Uploads and Review** – Allows SK Councils to create year-based folders and submit annual documents and photos. LYDO can review each barangay's uploaded files, add remarks, and set document and overall compliance statuses; a sidebar notification highlights uploads awaiting review.
+- **Annual Document Uploads and Review** – Allows SK Councils to create year-based folders and submit annual documents and photos. LYDO can review each barangay's uploaded files, add remarks, and set document and overall compliance statuses; a sidebar notification highlights uploads awaiting review. SK Federation can view annual submission files and tracker statuses but cannot edit records or upload documents.
 - **Milestone and Progress Tracking** – Allows SK Barangay Councils to record and monitor the progress of projects from planning to completion.
 - **Financial Transaction Management** – Allows SK Barangay Councils to record financial transactions and upload supporting documents related to SK-funded projects. Transaction history can be filtered by status or barangay, with data scoped to the user's role and barangay.
 - **Monthly Accomplishment Report (MAR) Submission** – Allows SK Barangay Councils to complete and submit the structured Annex 4 report to LYDO by the 10th day of the succeeding month, unless otherwise prescribed by law or municipal policy. Supporting attachments and registered projects are optional.
@@ -217,7 +219,7 @@ The `watch_sk_fund` database includes **23 strategic indexes** designed to optim
 ### Setup Instructions
 
 - For a fresh installation, import `database.sql`; it includes all 23 indexes and the `barangay_profiles.community_benefits` column.
-- For an existing installation, use `http://localhost/FundSystem/setup_indexes.php` to apply missing indexes, create the annual review table, and apply supported MAR, project-details, and project-scheduling schema changes.
+- For an existing installation, use `http://localhost/FundSystem/setup_indexes.php` to apply missing indexes, create the annual review and upload-acknowledgement tables, and apply supported MAR, project-details, and project-scheduling schema changes.
 
 ---
 
@@ -419,7 +421,7 @@ The application URL is `http://localhost/FundSystem/` when the cloned folder is 
 9. Click **Go** to import tables, indexes, and default users
 
 **Database is now created with**:
-- ✅ 11 tables, including `lydo_annual_records` for annual review statuses and remarks
+- ✅ 12 tables, including `lydo_annual_records` and `lydo_annual_upload_reviews` for per-document status and upload acknowledgements
 - ✅ All 23 performance indexes pre-defined
 - ✅ Foreign key relationships for referential integrity
 - ✅ 2 default test user accounts (LYDO and SK Federation)
@@ -444,7 +446,7 @@ class Database {
 The repository includes upload directories for annual documents, project/transaction documents, MAR attachments, and barangay images. Ensure the Apache/PHP process can write to the `uploads` directory and its subdirectories. Annual files are organized by SK Council account and year. On Linux/macOS, configure ownership or permissions for the web-server user; on Windows, grant write permission to the Apache service account through folder properties.
 
 ### Step 5: Verify Database Schema
-The `database.sql` import creates the annual review table, project scheduling fields, indexes, and the barangay community benefits field. For an existing database, run `http://localhost/FundSystem/setup_indexes.php` to apply missing indexes, create the annual review table, and add supported MAR, project-details, and project-scheduling schema changes.
+The `database.sql` import creates both annual review tables, project scheduling fields, indexes, and the barangay community benefits field. For an existing database, run `http://localhost/FundSystem/setup_indexes.php` to apply missing indexes, create the annual review and upload-acknowledgement tables, and add supported MAR, project-details, and project-scheduling schema changes.
 
 ### Step 6: Start Apache & MySQL
 - **XAMPP / Windows:** Open the XAMPP Control Panel and start **Apache** and **MySQL**.
@@ -673,6 +675,8 @@ MAR attachment fields may be empty, and submission does not depend on registered
 year, barangay_name, per-document statuses, overall_status, remarks, updated_by, updated_at
 Unique key: (year, barangay_name)
 ```
+
+`lydo_annual_upload_reviews` records each document's last acknowledgement so the LYDO tracker marks only files uploaded since that document was reviewed.
 
 Annual upload files are stored under `uploads/annual/<council-user-id>/<folder>/attachments/`, not in the database.
 

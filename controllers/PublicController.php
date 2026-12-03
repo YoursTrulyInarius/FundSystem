@@ -1,6 +1,7 @@
 <?php
 // controllers/PublicController.php
 require_once 'core/Database.php';
+require_once 'models/AnnualDocuments.php';
 
 class PublicController {
 
@@ -202,15 +203,15 @@ class PublicController {
         ]);
         $projects = $projStmt->fetchAll(PDO::FETCH_ASSOC);
 
-        // Fetch milestones
+        // Only expose project resources after LYDO approval.
         $project_ids = array_column($projects, 'id');
-        $milestones_by_project = [];
+        $lydoApprovedByProject = [];
         $images_by_project = [];
         if (!empty($project_ids)) {
             $inIds = implode(',', array_map('intval', $project_ids));
-            $mStmt = $db->query("SELECT * FROM project_milestones WHERE project_id IN ($inIds) ORDER BY FIELD(stage, 'planning', 'lydo_approved', 'sk_fed_approved', 'final')");
-            while ($m = $mStmt->fetch(PDO::FETCH_ASSOC)) {
-                $milestones_by_project[$m['project_id']][] = $m;
+            $approvalStmt = $db->query("SELECT project_id FROM project_milestones WHERE project_id IN ($inIds) AND stage = 'lydo_approved'");
+            while ($approval = $approvalStmt->fetch(PDO::FETCH_ASSOC)) {
+                $lydoApprovedByProject[(int) $approval['project_id']] = true;
             }
             $imageStmt = $db->query("SELECT project_id, image_path FROM project_images WHERE project_id IN ($inIds) ORDER BY id");
             while ($image = $imageStmt->fetch(PDO::FETCH_ASSOC)) {
@@ -220,13 +221,17 @@ class PublicController {
             }
         }
         foreach ($projects as &$p) {
-            $p['milestones'] = $milestones_by_project[$p['id']] ?? [];
+            $p['lydo_approved'] = isset($lydoApprovedByProject[(int) $p['id']]);
             $p['images'] = $images_by_project[$p['id']] ?? [];
         }
         unset($p);
 
         // 4. Fetch all transactions
         $transactions = [];
+        $resourcesByProject = [];
+        $publicBasePath = is_string($GLOBALS['base_path'] ?? null)
+            ? rtrim($GLOBALS['base_path'], '/') . '/'
+            : '/';
         if (!empty($project_ids)) {
             $inIds = implode(',', array_map('intval', $project_ids));
             $tStmt = $db->query("SELECT t.*, p.title as project_title FROM transactions t JOIN projects p ON t.project_id = p.id WHERE t.project_id IN ($inIds) ORDER BY t.created_at DESC");
@@ -245,11 +250,190 @@ class PublicController {
             while ($certificate = $certificateStmt->fetch(PDO::FETCH_ASSOC)) {
                 $certificatesByTransaction[$certificate['transaction_id']][$certificate['type']] = $certificate;
             }
+            $transactionUploadRoot = realpath(dirname(__DIR__) . '/uploads/transactions');
+            $transactionUploadPrefix = $transactionUploadRoot === false
+                ? ''
+                : rtrim($transactionUploadRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+            $certificateLabels = [
+                'review' => 'LYDO Review Certificate',
+                'recording' => 'SK Federation Recording Certificate'
+            ];
+            $transactionLabels = [
+                'disbursement' => 'Disbursement',
+                'liquidation' => 'Liquidation',
+                'roa' => 'ROA',
+                'procurement' => 'Procurement',
+                'project_details' => 'Project details'
+            ];
             foreach ($transactions as &$transaction) {
-                $transaction['certificates'] = $certificatesByTransaction[$transaction['id']] ?? [];
+                $transactionId = (int) $transaction['id'];
+                $projectId = (int) $transaction['project_id'];
+                $transactionCertificates = $certificatesByTransaction[$transactionId] ?? [];
+                $transaction['certificates'] = $transactionCertificates;
+                if (!isset($lydoApprovedByProject[$projectId]) ||
+                    !in_array($transaction['status'], ['reviewed', 'recorded'], true)) {
+                    continue;
+                }
+
+                foreach ($certificateLabels as $type => $label) {
+                    if (isset($transactionCertificates[$type])) {
+                        $resourcesByProject[$projectId][] = [
+                            'category' => 'Certificate',
+                            'label' => $label,
+                            'detail' => '',
+                            'kind' => 'certificate',
+                            'action' => 'View certificate',
+                            'url' => $publicBasePath . 'certification?id=' .
+                                (int) $transactionCertificates[$type]['id'] . '&public=1'
+                        ];
+                    }
+                }
+
+                $rawDocumentPath = $transaction['document_path'] ?? '';
+                if (!is_string($rawDocumentPath) || $rawDocumentPath === '') {
+                    continue;
+                }
+                $documentPaths = json_decode($rawDocumentPath, true);
+                if (json_last_error() !== JSON_ERROR_NONE || !is_array($documentPaths)) {
+                    $documentPaths = [$rawDocumentPath];
+                }
+                $documentCount = count($documentPaths);
+                foreach ($documentPaths as $documentIndex => $documentPath) {
+                    if (!is_string($documentPath)) {
+                        continue;
+                    }
+                    $normalizedPath = str_replace('\\', '/', $documentPath);
+                    if (!preg_match('~^uploads/transactions/[A-Za-z0-9._-]+$~D', $normalizedPath) ||
+                        strpos($normalizedPath, '..') !== false || $transactionUploadPrefix === '') {
+                        continue;
+                    }
+                    $absolutePath = realpath(
+                        dirname(__DIR__) . DIRECTORY_SEPARATOR .
+                        str_replace('/', DIRECTORY_SEPARATOR, $normalizedPath)
+                    );
+                    if ($absolutePath === false || !is_file($absolutePath) ||
+                        strpos($absolutePath, $transactionUploadPrefix) !== 0) {
+                        continue;
+                    }
+                    $documentType = $transactionLabels[$transaction['type']] ?? 'Transaction';
+                    $fileName = basename($normalizedPath);
+                    $isPhoto = in_array(
+                        strtolower(pathinfo($fileName, PATHINFO_EXTENSION)),
+                        ['jpg', 'jpeg', 'png', 'webp'],
+                        true
+                    );
+                    $resourcesByProject[$projectId][] = [
+                        'category' => 'Project document',
+                        'label' => $documentType,
+                        'detail' => $documentCount > 1 ? 'Attachment ' . ((int) $documentIndex + 1) : '',
+                        'kind' => $isPhoto ? 'photo' : 'file',
+                        'action' => $isPhoto ? 'View photo' : 'View document',
+                        'url' => $publicBasePath . 'uploads/transactions/' . rawurlencode($fileName)
+                    ];
+                }
             }
             unset($transaction);
         }
+
+        $annualFilesByOwnerYear = [];
+        foreach ($projects as $project) {
+            if (empty($project['lydo_approved'])) {
+                continue;
+            }
+            $year = AnnualDocuments::projectYear($project);
+            if ($year === null) {
+                continue;
+            }
+
+            $ownerId = (int) $project['user_id'];
+            $cacheKey = $ownerId . ':' . $year;
+            if (array_key_exists($cacheKey, $annualFilesByOwnerYear)) {
+                continue;
+            }
+
+            $annualFilesByOwnerYear[$cacheKey] = [];
+            $annualRoot = dirname(__DIR__) . '/uploads/annual/' . $ownerId;
+            if (!is_dir($annualRoot)) {
+                continue;
+            }
+            $folders = scandir($annualRoot);
+            if ($folders === false) {
+                error_log('Unable to read Annual folders for public project owner ' . $ownerId . '.');
+                continue;
+            }
+
+            $annualDocuments = AnnualDocuments::attachments($year);
+            foreach ($folders as $folder) {
+                $folderDirectory = $annualRoot . DIRECTORY_SEPARATOR . $folder;
+                if ($folder === '.' || $folder === '..' || !is_dir($folderDirectory) ||
+                    is_link($folderDirectory) ||
+                    AnnualDocuments::folderYear($folder, (int) date('Y')) !== $year) {
+                    continue;
+                }
+                foreach ($annualDocuments as $documentKey => $document) {
+                    foreach (AnnualDocuments::findAttachments($folderDirectory, $documentKey, $year) as $path) {
+                        $modifiedAt = filemtime($path);
+                        if ($modifiedAt === false) {
+                            continue;
+                        }
+                        $annualFilesByOwnerYear[$cacheKey][] = [
+                            'documentKey' => $documentKey,
+                            'title' => $document['title'],
+                            'kind' => $document['kind'],
+                            'folder' => $folder,
+                            'file' => basename($path),
+                            'modifiedAt' => $modifiedAt
+                        ];
+                    }
+                }
+            }
+            usort($annualFilesByOwnerYear[$cacheKey], static function($left, $right) {
+                return $right['modifiedAt'] <=> $left['modifiedAt'];
+            });
+        }
+
+        foreach ($projects as &$project) {
+            $projectId = (int) $project['id'];
+            $projectResources = $resourcesByProject[$projectId] ?? [];
+            if (!empty($project['lydo_approved'])) {
+                $year = AnnualDocuments::projectYear($project);
+                if ($year !== null) {
+                    $ownerId = (int) $project['user_id'];
+                    $cacheKey = $ownerId . ':' . $year;
+                    $annualFiles = $annualFilesByOwnerYear[$cacheKey] ?? [];
+                    $annualFileCounts = [];
+                    foreach ($annualFiles as $annualFile) {
+                        $groupKey = $annualFile['folder'] . ':' . $annualFile['documentKey'];
+                        $annualFileCounts[$groupKey] = ($annualFileCounts[$groupKey] ?? 0) + 1;
+                    }
+                    $annualFileIndexes = [];
+                    foreach ($annualFiles as $annualFile) {
+                        $groupKey = $annualFile['folder'] . ':' . $annualFile['documentKey'];
+                        $annualFileIndexes[$groupKey] = ($annualFileIndexes[$groupKey] ?? 0) + 1;
+                        $detail = '';
+                        if ($annualFileCounts[$groupKey] > 1) {
+                            $detail = $annualFile['folder'] . ' · ' .
+                                ($annualFile['kind'] === 'photo' ? 'Photo ' : 'Attachment ') .
+                                $annualFileIndexes[$groupKey];
+                        }
+                        $projectResources[] = [
+                            'category' => 'Annual document',
+                            'label' => $annualFile['title'],
+                            'detail' => $detail,
+                            'kind' => $annualFile['kind'],
+                            'action' => $annualFile['kind'] === 'photo' ? 'View photo' : 'View file',
+                            'url' => $publicBasePath . 'api/annual/attachment?public=1&project_id=' .
+                                $projectId . '&owner_id=' . $ownerId .
+                                '&folder=' . rawurlencode($annualFile['folder']) .
+                                '&document=' . rawurlencode($annualFile['documentKey']) .
+                                '&file=' . rawurlencode($annualFile['file'])
+                        ];
+                    }
+                }
+            }
+            $project['resources'] = $projectResources;
+        }
+        unset($project);
 
         $isPublicVisitor = !isset($_SESSION['user_id']);
 

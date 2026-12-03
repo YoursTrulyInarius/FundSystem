@@ -12,6 +12,7 @@
     const pageAlert = document.getElementById('annualPageAlert');
     const saveButton = document.getElementById('annualSaveButton');
     const exportButton = document.getElementById('annualExportButton');
+    const addTableButton = document.getElementById('annualAddTableButton');
     const addRowAboveButton = document.getElementById('annualAddRowAboveButton');
     const addRowButton = document.getElementById('annualAddRowButton');
     const addColumnBeforeButton = document.getElementById('annualAddColumnBeforeButton');
@@ -34,6 +35,8 @@
         edits: {},
         formulaCacheClears: new Set(),
         visibleSheets: [],
+        visiblePages: [],
+        currentPageIndex: 0,
         styleDefinitions: [],
         cellStyleIds: {},
         unfilledStyleIds: {},
@@ -42,7 +45,6 @@
         originalValues: {},
         currentSheet: '',
         layoutChanges: {},
-        trimmedRows: {},
         selectedCell: null
     };
 
@@ -211,20 +213,14 @@
         });
     }
 
-    function removeAnnualBudgetHighlightFills(stylesDocument, themeColors) {
+    function removeAnnualBudgetSolidFills(stylesDocument) {
         if (state.formKey !== 'annual_budget') return;
-        const targetColors = new Set(['#ffff00', '#f8cbad']);
         const fills = Array.from(stylesDocument.getElementsByTagNameNS(spreadsheetNamespace, 'fill'));
         const targetFillIds = new Set();
         fills.forEach((fill, fillId) => {
             const pattern = fill.getElementsByTagNameNS(spreadsheetNamespace, 'patternFill')[0];
             if (!pattern || pattern.getAttribute('patternType') !== 'solid') return;
-            const color = readXmlColor(
-                pattern.getElementsByTagNameNS(spreadsheetNamespace, 'fgColor')[0],
-                themeColors,
-                []
-            );
-            if (color && targetColors.has(color.toLowerCase())) targetFillIds.add(fillId);
+            targetFillIds.add(fillId);
         });
         const cellFormats = Array.from(stylesDocument.getElementsByTagNameNS(
             spreadsheetNamespace, 'cellXfs'
@@ -268,7 +264,7 @@
         const themeEntry = zip.file('xl/theme/theme1.xml');
         const themeColors = themeEntry ? getThemeColors(parseXml(await themeEntry.async('string'), 'workbook theme')) : [];
         state.styleDefinitions = buildStyleDefinitions(stylesDocument, themeColors);
-        removeAnnualBudgetHighlightFills(stylesDocument, themeColors);
+        removeAnnualBudgetSolidFills(stylesDocument);
         state.cellStyleIds = {};
 
         for (const sheetName of sheetNames) {
@@ -626,19 +622,26 @@
 
     function shiftObjectCellKeys(object, sheetName, axis, insertAt) {
         const prefix = sheetName + ':';
-        Object.keys(object).forEach((key) => {
-            if (!key.startsWith(prefix)) return;
-            const address = key.slice(prefix.length);
-            const shiftedAddress = shiftCellAddress(address, axis, insertAt, 1);
-            if (shiftedAddress === address) return;
-            const value = object[key];
-            delete object[key];
-            object[cellKey(sheetName, shiftedAddress)] = value;
-        });
+        Object.keys(object)
+            .filter((key) => key.startsWith(prefix))
+            .sort((left, right) =>
+                XLSX.utils.decode_cell(right.slice(prefix.length))[axis] -
+                XLSX.utils.decode_cell(left.slice(prefix.length))[axis]
+            )
+            .forEach((key) => {
+                const address = key.slice(prefix.length);
+                const shiftedAddress = shiftCellAddress(address, axis, insertAt, 1);
+                if (shiftedAddress === address) return;
+                const value = object[key];
+                delete object[key];
+                object[cellKey(sheetName, shiftedAddress)] = value;
+            });
     }
 
     function shiftStyleCellKeys(styleMap, axis, insertAt) {
-        Object.keys(styleMap).forEach((address) => {
+        Object.keys(styleMap).sort((left, right) =>
+            XLSX.utils.decode_cell(right)[axis] - XLSX.utils.decode_cell(left)[axis]
+        ).forEach((address) => {
             const shiftedAddress = shiftCellAddress(address, axis, insertAt, 1);
             if (shiftedAddress === address) return;
             const styleId = styleMap[address];
@@ -990,6 +993,12 @@
             ? requestedTemplateRow
             : findStyledTemplateRow(sheetName, range, insertAt, preferredRow);
         const templateRowInfo = sheet['!rows'] && sheet['!rows'][templateRow];
+        const templateMerges = (sheet['!merges'] || [])
+            .filter((merge) => merge.s.r === templateRow && merge.e.r === templateRow)
+            .map((merge) => ({
+                startColumn: merge.s.c,
+                endColumn: merge.e.c
+            }));
         const templateCells = [];
         const templateStyles = {};
         for (let col = range.s.c; col <= range.e.c; col++) {
@@ -1007,6 +1016,12 @@
         shiftObjectCellKeys(state.edits, sheetName, 'r', insertAt);
         shiftFormulaCacheKeys(sheetName, 'r', insertAt);
         shiftSheetMerges(sheet, 'r', insertAt);
+        templateMerges.forEach((merge) => {
+            sheet['!merges'].push({
+                s: { r: insertAt, c: merge.startColumn },
+                e: { r: insertAt, c: merge.endColumn }
+            });
+        });
         shiftSheetImages(sheetName, 'row', insertAt);
 
         const oldRows = sheet['!rows'] || [];
@@ -1038,6 +1053,27 @@
                 templateIndex: templateRow
             });
         }
+        return insertAt;
+    }
+
+    function insertSheetSpacerRow(sheetName, insertAt, recordChange, requestedTemplateRow) {
+        insertSheetRow(sheetName, insertAt, recordChange, requestedTemplateRow);
+        const sheet = state.workbook.Sheets[sheetName];
+        const range = XLSX.utils.decode_range(sheet['!ref'] || 'A1:A1');
+        const styleMap = state.cellStyleIds[sheetName] || {};
+        for (let col = range.s.c; col <= range.e.c; col++) {
+            const address = XLSX.utils.encode_cell({ r: insertAt, c: col });
+            delete sheet[address];
+            delete styleMap[address];
+            delete state.originalValues[cellKey(sheetName, address)];
+            delete state.edits[cellKey(sheetName, address)];
+        }
+        sheet['!rows'][insertAt] = {};
+        sheet['!merges'] = (sheet['!merges'] || []).filter((merge) =>
+            merge.s.r !== insertAt || merge.e.r !== insertAt);
+        const layout = getSheetLayout(sheetName);
+        delete layout.rowHeights[String(insertAt)];
+        if (recordChange) layout.rowOperations[layout.rowOperations.length - 1].spacer = true;
         return insertAt;
     }
 
@@ -1225,70 +1261,6 @@
         if (recordChange) getSheetLayout(sheetName).columnOperations.push({ type: 'delete', index: deleteAt });
     }
 
-    function trimDuplicateSections(sheetName, sheet) {
-        if (sheetName.toLowerCase() !== 'abyip' && sheetName.toLowerCase() !== 'cbydp') return;
-        const rows = readRows(sheet);
-        const titleMarker = sheetName.toLowerCase() === 'abyip'
-            ? 'ANNUAL BARANGAY YOUTH INVESTMENT PROGRAM'
-            : 'COMPREHENSIVE BARANGAY YOUTH DEVELOPMENT PLAN';
-        const titleRows = [];
-        rows.forEach((row, index) => {
-            if (row.includes(titleMarker)) titleRows.push(index);
-        });
-        let duplicateStart = titleRows.length > 1 ? titleRows[1] : -1;
-        if (duplicateStart >= 0) {
-            for (let row = duplicateStart; row > titleRows[0]; row--) {
-                if (rows[row].includes('REPUBLIC OF THE PHILIPPINES')) {
-                    duplicateStart = row;
-                    break;
-                }
-            }
-        } else {
-            const clusterRows = [];
-            rows.forEach((row, index) => {
-                if (row.includes('YOUTH PARTICIPATION CLUSTER:')) clusterRows.push(index);
-            });
-            if (clusterRows.length > 1) duplicateStart = clusterRows[1];
-        }
-        if (duplicateStart <= 0) return;
-
-        const cutoff = duplicateStart - 1;
-        const range = XLSX.utils.decode_range(sheet['!ref']);
-        range.e.r = cutoff;
-        sheet['!ref'] = XLSX.utils.encode_range(range);
-        Object.keys(sheet).forEach((address) => {
-            if (/^[A-Z]{1,3}[1-9][0-9]{0,5}$/.test(address) &&
-                XLSX.utils.decode_cell(address).r > cutoff) delete sheet[address];
-        });
-        sheet['!rows'] = (sheet['!rows'] || []).slice(0, cutoff + 1);
-        sheet['!merges'] = (sheet['!merges'] || []).filter((merge) => merge.s.r <= cutoff).map((merge) => {
-            merge.e.r = Math.min(merge.e.r, cutoff);
-            return merge;
-        });
-        const styleMap = state.cellStyleIds[sheetName] || {};
-        Object.keys(styleMap).forEach((address) => {
-            if (XLSX.utils.decode_cell(address).r > cutoff) delete styleMap[address];
-        });
-        [state.originalValues, state.edits].forEach((values) => {
-            const prefix = sheetName + ':';
-            Object.keys(values).forEach((key) => {
-                if (key.startsWith(prefix) && XLSX.utils.decode_cell(key.slice(prefix.length)).r > cutoff) {
-                    delete values[key];
-                }
-            });
-        });
-        state.formulaCacheClears = new Set(Array.from(state.formulaCacheClears).filter((key) => {
-            const prefix = sheetName + ':';
-            return !key.startsWith(prefix) || XLSX.utils.decode_cell(key.slice(prefix.length)).r <= cutoff;
-        }));
-        state.imagesBySheet[sheetName] = (state.imagesBySheet[sheetName] || []).filter((image) => {
-            if (image.from.row > cutoff) return false;
-            if (image.to && image.to.row > cutoff) image.to.row = cutoff;
-            return true;
-        });
-        state.trimmedRows[sheetName] = cutoff;
-    }
-
     function setCellValue(sheet, address, value) {
         let cell = sheet[address];
         if (!cell) {
@@ -1467,6 +1439,24 @@
                 });
             }
 
+            if (lowerName === 'abyip' || lowerName === 'cbydp') {
+                const tableRules = (config.templates[state.formKey].tableCopies || [])
+                    .filter((rule) => rule && rule.sheet === sheetName &&
+                        Array.isArray(rule.headerRows));
+                tableRules.forEach((rule) => {
+                    for (let templateRow = rule.sourceStartRow; templateRow <= rule.sourceEndRow; templateRow++) {
+                        if (rule.headerRows.includes(templateRow)) continue;
+                        for (let col = range.s.c; col <= range.e.c; col++) {
+                            clearSampleCell(
+                                sheetName,
+                                sheet,
+                                XLSX.utils.encode_cell({ r: templateRow - 1, c: col })
+                            );
+                        }
+                    }
+                });
+            }
+
             clearSignatoryNames(sheetName, sheet, rows);
             for (let row = range.s.r; row <= range.e.r; row++) {
                 for (let col = range.s.c; col <= range.e.c; col++) {
@@ -1576,22 +1566,27 @@
 
     function renderTabs() {
         sheetTabs.innerHTML = '';
-        state.visibleSheets.forEach((sheetName) => {
+        state.visiblePages.forEach((page, pageIndex) => {
             const button = document.createElement('button');
             button.type = 'button';
-            button.textContent = sheetName;
+            button.textContent = page.label || page.sheet;
             button.className = 'shrink-0 rounded-lg px-3 py-2 text-xs font-semibold ' +
-                (sheetName === state.currentSheet ? 'bg-blue-700 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100');
+                (pageIndex === state.currentPageIndex ? 'bg-blue-700 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100');
             button.addEventListener('click', () => {
                 collectCurrentCells();
-                state.currentSheet = sheetName;
-                const range = XLSX.utils.decode_range(state.workbook.Sheets[sheetName]['!ref'] || 'A1:A1');
-                state.selectedCell = { r: range.s.r, c: range.s.c };
+                state.currentPageIndex = pageIndex;
+                state.currentSheet = page.sheet;
+                const range = XLSX.utils.decode_range(state.workbook.Sheets[page.sheet]['!ref'] || 'A1:A1');
+                const firstPageRow = Number.isInteger(page.startRow)
+                    ? Math.max(range.s.r, page.startRow - 1)
+                    : range.s.r;
+                state.selectedCell = { r: firstPageRow, c: range.s.c };
                 renderTabs();
                 renderSheet();
             });
             sheetTabs.appendChild(button);
         });
+        updateAddTableButton(false);
     }
 
     function getMergeMap(sheet) {
@@ -1614,6 +1609,13 @@
     function renderSheet() {
         const sheet = state.workbook.Sheets[state.currentSheet];
         const range = XLSX.utils.decode_range(sheet['!ref'] || 'A1:A1');
+        const page = state.visiblePages[state.currentPageIndex];
+        const firstPageRow = page && Number.isInteger(page.startRow)
+            ? Math.max(range.s.r, page.startRow - 1)
+            : range.s.r;
+        const lastPageRow = page && Number.isInteger(page.endRow)
+            ? Math.min(range.e.r, page.endRow - 1)
+            : range.e.r;
         const merges = getMergeMap(sheet);
         const table = document.createElement('table');
         table.className = 'annual-sheet-table';
@@ -1676,7 +1678,7 @@
         table.appendChild(head);
 
         const body = document.createElement('tbody');
-        for (let row = range.s.r; row <= range.e.r; row++) {
+        for (let row = firstPageRow; row <= lastPageRow; row++) {
             const tr = document.createElement('tr');
             tr.dataset.rowIndex = String(row);
             if (hiddenRows.has(row)) continue;
@@ -1717,7 +1719,7 @@
                 const merge = merges.map.get(address);
                 if (merge) {
                     td.colSpan = visibleSpan(merge.s.c, merge.e.c, hiddenColumns, range.s.c, range.e.c);
-                    td.rowSpan = visibleSpan(merge.s.r, merge.e.r, hiddenRows, range.s.r, range.e.r);
+                    td.rowSpan = visibleSpan(merge.s.r, merge.e.r, hiddenRows, firstPageRow, lastPageRow);
                 }
                 tr.appendChild(td);
             }
@@ -1736,7 +1738,7 @@
             }
             const columnHeader = event.target.closest('[data-column-index][data-resize-column]');
             if (columnHeader) {
-                const row = state.selectedCell ? state.selectedCell.r : range.s.r;
+                const row = state.selectedCell ? state.selectedCell.r : firstPageRow;
                 selectCell(XLSX.utils.encode_cell({ r: row, c: Number(columnHeader.dataset.columnIndex) }), false);
                 return;
             }
@@ -1778,8 +1780,8 @@
                 (_, index) => range.s.c + index
             ).filter((column) => !hiddenColumns.has(column));
             const visibleRows = Array.from(
-                { length: range.e.r - range.s.r + 1 },
-                (_, index) => range.s.r + index
+                { length: lastPageRow - firstPageRow + 1 },
+                (_, index) => firstPageRow + index
             ).filter((row) => !hiddenRows.has(row));
             const cellColumn = Number(cell.dataset.columnIndex);
             const cellRow = Number(cell.dataset.rowIndex);
@@ -1868,6 +1870,7 @@
     function setBusy(busy) {
         saveButton.disabled = busy;
         exportButton.disabled = busy;
+        updateAddTableButton(busy);
         [
             addRowAboveButton, addRowButton, addColumnBeforeButton, addColumnAfterButton,
             clearCellButton, deleteRowButton, deleteColumnButton
@@ -2110,6 +2113,10 @@
             : Math.max(1, insertAt);
         const templateRow = Array.from(sheetData.getElementsByTagNameNS(ns, 'row'))
             .find((row) => Number(row.getAttribute('r')) === templateNumber);
+        const templateMerges = Array.from(sheetDocument.getElementsByTagNameNS(ns, 'mergeCell'))
+            .map((merge) => XLSX.utils.decode_range(merge.getAttribute('ref')))
+            .filter((range) => range.s.r === templateNumber - 1 && range.e.r === templateNumber - 1)
+            .map((range) => ({ startColumn: range.s.c, endColumn: range.e.c }));
         const templateCells = templateRow
             ? Array.from(templateRow.getElementsByTagNameNS(ns, 'c')).map((cell) => ({
                 column: XLSX.utils.decode_cell(cell.getAttribute('r')).c,
@@ -2142,6 +2149,42 @@
         const nextRow = Array.from(sheetData.getElementsByTagNameNS(ns, 'row'))
             .find((row) => Number(row.getAttribute('r')) > rowNumber);
         sheetData.insertBefore(newRow, nextRow || null);
+        if (templateMerges.length > 0) {
+            const mergeContainer = sheetDocument.getElementsByTagNameNS(ns, 'mergeCells')[0];
+            if (!mergeContainer) throw new Error('The worksheet is missing its merged-cell definitions.');
+            templateMerges.forEach((merge) => {
+                const mergeCell = sheetDocument.createElementNS(ns, 'mergeCell');
+                mergeCell.setAttribute(
+                    'ref',
+                    XLSX.utils.encode_range({
+                        s: { r: insertAt, c: merge.startColumn },
+                        e: { r: insertAt, c: merge.endColumn }
+                    })
+                );
+                mergeContainer.appendChild(mergeCell);
+            });
+            mergeContainer.setAttribute(
+                'count',
+                String(mergeContainer.getElementsByTagNameNS(ns, 'mergeCell').length)
+            );
+        }
+    }
+
+    function insertXmlSpacerRow(sheetDocument, insertAt) {
+        const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+        const sheetData = sheetDocument.getElementsByTagNameNS(ns, 'sheetData')[0];
+        if (!sheetData) throw new Error('The workbook contains an invalid worksheet.');
+        const rowNumber = insertAt + 1;
+        shiftXmlCellReferences(sheetDocument, 'r', insertAt);
+        Array.from(sheetData.getElementsByTagNameNS(ns, 'row')).forEach((row) => {
+            const rowIndex = Number(row.getAttribute('r'));
+            if (rowIndex >= rowNumber) row.setAttribute('r', String(rowIndex + 1));
+        });
+        const spacerRow = sheetDocument.createElementNS(ns, 'row');
+        spacerRow.setAttribute('r', String(rowNumber));
+        const nextRow = Array.from(sheetData.getElementsByTagNameNS(ns, 'row'))
+            .find((row) => Number(row.getAttribute('r')) > rowNumber);
+        sheetData.insertBefore(spacerRow, nextRow || null);
     }
 
     function shiftTableXmlRanges(sheetDocument, operation, targetSheet) {
@@ -2511,32 +2554,6 @@
         deleteXmlWorksheetReferences(sheetDocument, 'c', deleteAt);
     }
 
-    function trimXmlWorksheet(sheetDocument, lastRow) {
-        const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-        const sheetData = sheetDocument.getElementsByTagNameNS(ns, 'sheetData')[0];
-        Array.from(sheetData.getElementsByTagNameNS(ns, 'row')).forEach((row) => {
-            if (Number(row.getAttribute('r')) > lastRow + 1) row.remove();
-        });
-        Array.from(sheetDocument.getElementsByTagNameNS(ns, 'mergeCell')).forEach((merge) => {
-            const range = XLSX.utils.decode_range(merge.getAttribute('ref'));
-            if (range.s.r > lastRow) merge.remove();
-            else if (range.e.r > lastRow) {
-                range.e.r = lastRow;
-                merge.setAttribute('ref', XLSX.utils.encode_range(range));
-            }
-        });
-        Array.from(sheetDocument.getElementsByTagNameNS(ns, 'dimension')).forEach((dimension) => {
-            const range = XLSX.utils.decode_range(dimension.getAttribute('ref'));
-            range.e.r = Math.min(range.e.r, lastRow);
-            dimension.setAttribute('ref', XLSX.utils.encode_range(range));
-        });
-        Array.from(sheetDocument.getElementsByTagNameNS(ns, 'rowBreaks')).forEach((breaks) => {
-            Array.from(breaks.getElementsByTagNameNS(ns, 'brk')).forEach((breakElement) => {
-                if (Number(breakElement.getAttribute('id')) > lastRow + 1) breakElement.remove();
-            });
-        });
-    }
-
     function setXmlRowHeight(sheetDocument, rowIndex, height) {
         const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
         const sheetData = sheetDocument.getElementsByTagNameNS(ns, 'sheetData')[0];
@@ -2551,6 +2568,24 @@
         }
         row.setAttribute('ht', String(height * 0.75));
         row.setAttribute('customHeight', '1');
+    }
+
+    function syncXmlWorksheetMerges(sheetDocument, sheet) {
+        const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+        const mergeContainer = sheetDocument.getElementsByTagNameNS(ns, 'mergeCells')[0];
+        const merges = Array.isArray(sheet['!merges']) ? sheet['!merges'] : [];
+        if (merges.length === 0) {
+            if (mergeContainer) mergeContainer.remove();
+            return;
+        }
+        if (!mergeContainer) throw new Error('The worksheet is missing its merged-cell definitions.');
+        while (mergeContainer.firstChild) mergeContainer.removeChild(mergeContainer.firstChild);
+        merges.forEach((range) => {
+            const mergeCell = sheetDocument.createElementNS(ns, 'mergeCell');
+            mergeCell.setAttribute('ref', XLSX.utils.encode_range(range));
+            mergeContainer.appendChild(mergeCell);
+        });
+        mergeContainer.setAttribute('count', String(merges.length));
     }
 
     function setXmlColumnWidth(sheetDocument, columnIndex, width) {
@@ -2709,7 +2744,7 @@
         });
     }
 
-    async function updateDrawingLayout(zip, sheetPath, operations, lastRow) {
+    async function updateDrawingLayout(zip, sheetPath, operations) {
         const pathParts = sheetPath.split('/');
         const sheetFile = pathParts.pop();
         const sheetDirectory = pathParts.join('/');
@@ -2731,16 +2766,6 @@
         anchors.forEach((anchor) => {
             const from = drawingMarker(anchor, 'from');
             const to = drawingMarker(anchor, 'to');
-            if (typeof lastRow === 'number' && from && from.row > lastRow) {
-                anchor.remove();
-                return;
-            }
-            if (typeof lastRow === 'number' && to && to.row > lastRow) {
-                const marker = Array.from(anchor.children).find((child) =>
-                    child.namespaceURI === drawingNamespace && child.localName === 'to');
-                const row = marker && Array.from(marker.children).find((child) => child.localName === 'row');
-                if (row) row.textContent = String(lastRow);
-            }
             let removeAnchor = false;
             operations.forEach((operation) => {
                 if (operation.type === 'insertTable') {
@@ -2862,7 +2887,7 @@
             const themeColors = themeEntry
                 ? getThemeColors(parseXml(await themeEntry.async('string'), 'workbook theme'))
                 : [];
-            removeAnnualBudgetHighlightFills(stylesDocument, themeColors);
+            removeAnnualBudgetSolidFills(stylesDocument);
             const unfilledExportStyleIds = new Map();
             const workbookXml = await zip.file('xl/workbook.xml').async('string');
             const relationshipsXml = await zip.file('xl/_rels/workbook.xml.rels').async('string');
@@ -2891,9 +2916,6 @@
                 const entry = zip.file(path);
                 if (!entry) throw new Error('Unable to locate worksheet "' + sheetName + '" for export.');
                 const sheetDocument = parseXml(await entry.async('string'), 'worksheet "' + sheetName + '"');
-                if (Object.prototype.hasOwnProperty.call(state.trimmedRows, sheetName)) {
-                    trimXmlWorksheet(sheetDocument, state.trimmedRows[sheetName]);
-                }
                 worksheetDocuments.set(sheetName, sheetDocument);
             }
 
@@ -2950,10 +2972,13 @@
                     } else {
                         shiftDocumentFormulaReferences(worksheetDocuments, sheetName, 'r', index);
                         shiftDefinedNameReferences(workbookDocument, sheetElements, sheetName, 'r', index);
-                        insertXmlRow(
-                            sheetDocument, index, operation.templateIndex,
-                            stylesDocument, unfilledExportStyleIds
-                        );
+                        if (operation.spacer) insertXmlSpacerRow(sheetDocument, index);
+                        else {
+                            insertXmlRow(
+                                sheetDocument, index, operation.templateIndex,
+                                stylesDocument, unfilledExportStyleIds
+                            );
+                        }
                         operations.push({ axis: 'r', type: 'insert', at: index });
                     }
                 });
@@ -2973,6 +2998,7 @@
                         operations.push({ axis: 'c', type: 'insert', at: index });
                     }
                 });
+                syncXmlWorksheetMerges(sheetDocument, state.workbook.Sheets[sheetName]);
                 Object.keys(layout.rowHeights).forEach((row) => {
                     setXmlRowHeight(sheetDocument, Number(row), Number(layout.rowHeights[row]));
                 });
@@ -2980,14 +3006,8 @@
                     setXmlColumnWidth(sheetDocument, Number(column), Number(layout.columnWidths[column]));
                 });
 
-                const originalLastRow = state.trimmedRows[sheetName];
-                if (typeof originalLastRow === 'number' || operations.length > 0) {
-                    await updateDrawingLayout(
-                        zip,
-                        sheetPaths.get(sheetName),
-                        operations,
-                        typeof originalLastRow === 'number' ? originalLastRow : undefined
-                    );
+                if (operations.length > 0) {
+                    await updateDrawingLayout(zip, sheetPaths.get(sheetName), operations);
                 }
             }
 
@@ -3067,6 +3087,11 @@
                 replayedRowOperations.push(operation);
                 return;
             }
+            if (operation.spacer) {
+                insertSheetSpacerRow(sheetName, Number(operation.index), false, operation.templateIndex);
+                replayedRowOperations.push(operation);
+                return;
+            }
             if (operation.type === 'insertTable') {
                 insertTableRow(sheetName, operation, false);
                 replayedRowOperations.push(operation);
@@ -3080,6 +3105,13 @@
                 : findStyledTemplateRow(sheetName, range, Number(operation.index), preferredRow);
             insertSheetRow(sheetName, Number(operation.index), false, templateIndex);
             replayedRowOperations.push(Object.assign({}, operation, { templateIndex }));
+            if (Number.isInteger(operation.copyMergeStart) && Array.isArray(operation.copyMerges)) {
+                addAnnualTableCopyMerges(
+                    sheetName,
+                    operation.copyMergeStart,
+                    operation.copyMerges
+                );
+            }
         });
         columnOperations.forEach((operation) => {
             if (operation.type === 'delete') deleteSheetColumn(sheetName, Number(operation.index), false);
@@ -3095,6 +3127,402 @@
         });
     }
 
+    const annualTableCopyMarker = 'annual-table-copy-v1';
+
+    function addAnnualTableCopyMerges(sheetName, copyStart, merges) {
+        const sheet = state.workbook.Sheets[sheetName];
+        merges.forEach((merge) => {
+            sheet['!merges'].push({
+                s: { r: copyStart + merge.startRow, c: merge.startColumn },
+                e: { r: copyStart + merge.endRow, c: merge.endColumn }
+            });
+        });
+    }
+
+    function findLastRowWithText(sheet, expectedText) {
+        const expected = String(expectedText).trim().toLowerCase();
+        let lastRow = -1;
+        Object.keys(sheet).forEach((address) => {
+            if (!/^[A-Z]{1,3}[1-9][0-9]{0,5}$/.test(address)) return;
+            if (getCellValue(sheet[address]).trim().toLowerCase() !== expected) return;
+            lastRow = Math.max(lastRow, XLSX.utils.decode_cell(address).r);
+        });
+        return lastRow;
+    }
+
+    function getRowAfterLayout(sheetName, templateRow) {
+        let rowIndex = templateRow - 1;
+        getSheetLayout(sheetName).rowOperations.forEach((operation) => {
+            const operationIndex = Number(operation.index);
+            if (operation.type === 'delete') {
+                if (operationIndex < rowIndex) rowIndex--;
+                return;
+            }
+            if (operation.type === 'insertTable') {
+                const tableEndRow = Number(operation.tableEndRow);
+                if (operationIndex <= rowIndex && rowIndex <= tableEndRow) rowIndex++;
+                return;
+            }
+            if (operationIndex <= rowIndex) rowIndex++;
+        });
+        return rowIndex;
+    }
+
+    function getAnnualTableCopyRowCount(template, sheetName) {
+        return (Array.isArray(template.tableCopies) ? template.tableCopies : [])
+            .filter((rule) => rule && rule.sheet === sheetName)
+            .reduce((total, rule) => {
+                if (!Number.isInteger(rule.sourceStartRow) || !Number.isInteger(rule.sourceEndRow) ||
+                    !Number.isInteger(rule.copies) || rule.sourceStartRow < 1 ||
+                    rule.sourceEndRow < rule.sourceStartRow || rule.copies < 0 ||
+                    !Number.isInteger(rule.gapRows) || rule.gapRows < 0) {
+                    return total;
+                }
+                return total + (
+                    rule.sourceEndRow - rule.sourceStartRow + 1 + rule.gapRows
+                ) * rule.copies;
+            }, 0);
+    }
+
+    function canAddAnnualTable(formKey, page) {
+        const template = config.templates[formKey];
+        if (config.readOnly || !state.workbook || !template || !page ||
+            !Array.isArray(template.tableCopies)) return false;
+        const rule = template.tableCopies.find((item) => item && item.sheet === page.sheet &&
+            (!item.pageLabel || item.pageLabel === page.label));
+        if (!rule) return false;
+        const sourceRowCount = rule.sourceEndRow - rule.sourceStartRow + 1;
+        const currentOperationCount = state.layoutChanges[page.sheet] &&
+            Array.isArray(state.layoutChanges[page.sheet].rowOperations)
+            ? state.layoutChanges[page.sheet].rowOperations.length
+            : 0;
+        return Number.isInteger(sourceRowCount) && Number.isInteger(rule.gapRows) &&
+            currentOperationCount + sourceRowCount + rule.gapRows <= 1000;
+    }
+
+    function updateAddTableButton(busy) {
+        if (addTableButton) {
+            const template = config.templates[state.formKey];
+            const page = state.visiblePages[state.currentPageIndex];
+            const hasMatchingRule = template && Array.isArray(template.tableCopies) &&
+                page && template.tableCopies.some((rule) => rule && rule.sheet === page.sheet &&
+                    (!rule.pageLabel || rule.pageLabel === page.label));
+            const canAdd = canAddAnnualTable(state.formKey, page);
+            addTableButton.disabled = Boolean(busy) || !canAdd;
+            addTableButton.title = !busy && hasMatchingRule && !canAdd
+                ? 'This worksheet has reached the 1000-operation save limit.'
+                : '';
+        }
+    }
+
+    function getLastAnnualTableCopyEndRow(sheetName, copyRuleId, includeLegacyCopies) {
+        const blocks = [];
+        let activeBlock = null;
+        getSheetLayout(sheetName).rowOperations.forEach((operation) => {
+            const index = Number(operation.index);
+            if (!Number.isInteger(index)) return;
+            if (operation.source === annualTableCopyMarker) {
+                if (operation.copyStart) {
+                    activeBlock = null;
+                    blocks.forEach((block) => {
+                        if (index <= block.start) {
+                            block.start++;
+                            block.end++;
+                        } else if (index <= block.end) {
+                            block.end++;
+                        }
+                    });
+                    activeBlock = {
+                        start: index,
+                        end: index,
+                        ruleId: operation.copyRuleId || null
+                    };
+                    blocks.push(activeBlock);
+                    return;
+                }
+                if (!activeBlock) return;
+                blocks.forEach((block) => {
+                    if (block === activeBlock) {
+                        block.end++;
+                    } else if (index <= block.start) {
+                        block.start++;
+                        block.end++;
+                    } else if (index <= block.end) {
+                        block.end++;
+                    }
+                });
+                return;
+            }
+            activeBlock = null;
+            if (operation.type === 'delete') {
+                blocks.forEach((block) => {
+                    if (index < block.start) {
+                        block.start--;
+                        block.end--;
+                    } else if (index <= block.end) {
+                        block.end--;
+                    }
+                });
+                return;
+            }
+            if (operation.type === 'insertTable') {
+                const tableStart = Number(operation.tableStartRow);
+                const tableEnd = Number(operation.tableEndRow);
+                blocks.forEach((block) => {
+                    if (!Number.isInteger(tableStart) || !Number.isInteger(tableEnd) ||
+                        tableStart > block.end || tableEnd < block.start) return;
+                    if (index <= block.start) {
+                        block.start++;
+                        block.end++;
+                    } else if (index <= block.end + 1) {
+                        block.end++;
+                    }
+                });
+                return;
+            }
+            blocks.forEach((block) => {
+                if (index <= block.start) {
+                    block.start++;
+                    block.end++;
+                } else if (index <= block.end ||
+                    (index === block.end + 1 && !operation.spacer)) {
+                    block.end++;
+                }
+            });
+        });
+        const matchingBlocks = blocks.filter((block) => block.ruleId === copyRuleId ||
+            (includeLegacyCopies && block.ruleId === null));
+        return matchingBlocks.length ? matchingBlocks[matchingBlocks.length - 1].end : null;
+    }
+
+    function syncAnnualTablePageRanges(sheetName) {
+        state.visiblePages.forEach((page) => {
+            if (page.sheet !== sheetName || !Number.isInteger(page.templateStartRow) ||
+                !Number.isInteger(page.templateEndRow)) return;
+            page.startRow = getRowAfterLayout(sheetName, page.templateStartRow) + 1;
+            page.endRow = getRowAfterLayout(sheetName, page.templateEndRow) + 1;
+        });
+        const pageIndex = state.visiblePages.reduce((lastIndex, page, index) =>
+            page.sheet === sheetName ? index : lastIndex, -1);
+        if (pageIndex < 0 || !Number.isInteger(state.visiblePages[pageIndex].endRow)) return;
+        const range = XLSX.utils.decode_range(state.workbook.Sheets[sheetName]['!ref'] || 'A1:A1');
+        state.visiblePages[pageIndex].endRow = Math.max(
+            state.visiblePages[pageIndex].endRow,
+            range.e.r + 1
+        );
+    }
+
+    function getRowAfterOperationLayout(sheetName, operationPosition) {
+        const operations = getSheetLayout(sheetName).rowOperations;
+        const startingOperation = operations[operationPosition];
+        let rowIndex = Number(startingOperation && startingOperation.index);
+        if (!Number.isInteger(rowIndex)) return -1;
+        operations.slice(operationPosition + 1).forEach((operation) => {
+            if (rowIndex < 0) return;
+            const operationIndex = Number(operation.index);
+            if (!Number.isInteger(operationIndex)) return;
+            if (operation.type === 'delete') {
+                if (operationIndex < rowIndex) rowIndex--;
+                else if (operationIndex === rowIndex) rowIndex = -1;
+                return;
+            }
+            if (operation.type === 'insertTable') {
+                const tableEndRow = Number(operation.tableEndRow);
+                if (operationIndex <= rowIndex && rowIndex <= tableEndRow) rowIndex++;
+                return;
+            }
+            if (operationIndex <= rowIndex) rowIndex++;
+        });
+        return rowIndex;
+    }
+
+    function clearAnnualTableBodyCells(sheetName, startRow, rowCount, headerOffsets) {
+        const sheet = state.workbook.Sheets[sheetName];
+        if (!sheet || startRow < 0) return;
+        const range = XLSX.utils.decode_range(sheet['!ref'] || 'A1:A1');
+        const headers = new Set(headerOffsets);
+        for (let rowOffset = 0; rowOffset < rowCount; rowOffset++) {
+            if (headers.has(rowOffset)) continue;
+            const row = startRow + rowOffset;
+            for (let column = range.s.c; column <= range.e.c; column++) {
+                clearSampleCell(
+                    sheetName,
+                    sheet,
+                    XLSX.utils.encode_cell({ r: row, c: column })
+                );
+            }
+        }
+    }
+
+    function clearAnnualTableBodies(formKey) {
+        const template = config.templates[formKey];
+        const rules = Array.isArray(template.tableCopies) ? template.tableCopies : [];
+        const rulesById = new Map(rules.filter((rule) => rule && rule.id)
+            .map((rule) => [rule.id, rule]));
+        const legacyRule = rules.find((rule) => Number.isInteger(rule.legacyCopyRowCount));
+
+        rules.forEach((rule) => {
+            if (!Array.isArray(rule.headerRows)) return;
+            const startRow = getRowAfterLayout(rule.sheet, rule.sourceStartRow);
+            clearAnnualTableBodyCells(
+                rule.sheet,
+                startRow,
+                rule.sourceEndRow - rule.sourceStartRow + 1,
+                rule.headerRows.map((row) => row - rule.sourceStartRow)
+            );
+        });
+
+        state.visibleSheets.forEach((sheetName) => {
+            getSheetLayout(sheetName).rowOperations.forEach((operation, operationPosition) => {
+                if (operation.source !== annualTableCopyMarker || !operation.copyStart) return;
+                const rule = rulesById.get(operation.copyRuleId) || legacyRule;
+                if (!rule || !Array.isArray(rule.headerRows) || rule.sheet !== sheetName) return;
+                const rowCount = Number.isInteger(operation.copyRowCount)
+                    ? operation.copyRowCount
+                    : rule.legacyCopyRowCount;
+                const startRow = getRowAfterOperationLayout(sheetName, operationPosition);
+                clearAnnualTableBodyCells(
+                    sheetName,
+                    startRow,
+                    rowCount,
+                    rule.headerRows.map((row) => row - rule.sourceStartRow)
+                );
+            });
+        });
+    }
+
+    function getAnnualTableCopies(formKey, addCopyRuleId) {
+        const template = config.templates[formKey];
+        const rules = Array.isArray(template.tableCopies) ? template.tableCopies : [];
+        return rules.map((rule) => {
+            const sheet = state.workbook.Sheets[rule.sheet];
+            const layout = getSheetLayout(rule.sheet);
+            const existingCopies = layout.rowOperations.filter((operation) =>
+                operation.source === annualTableCopyMarker &&
+                operation.copyStart === true &&
+                (operation.copyRuleId === rule.id ||
+                    (Number.isInteger(rule.legacyCopyRowCount) && !operation.copyRuleId))).length;
+            const requestedCopies = rule.id === addCopyRuleId
+                ? existingCopies + 1
+                : Number(rule.copies);
+            const copyCount = Math.max(0, requestedCopies - existingCopies);
+            if (!sheet || !Number.isInteger(rule.sourceStartRow) || rule.sourceStartRow < 1 ||
+                !Number.isInteger(rule.sourceEndRow) || rule.sourceEndRow < rule.sourceStartRow ||
+                !Number.isInteger(rule.copies) || rule.copies < 1 ||
+                !Number.isInteger(rule.gapRows) || rule.gapRows < 0 ||
+                (!rule.insertAfterSource && (!Number.isInteger(rule.insertBeforeAnchorOffset) ||
+                    rule.insertBeforeAnchorOffset < 0)) || copyCount === 0) {
+                return null;
+            }
+            const range = XLSX.utils.decode_range(sheet['!ref'] || 'A1:A1');
+            const sourceStart = getRowAfterLayout(rule.sheet, rule.sourceStartRow);
+            const sourceEnd = getRowAfterLayout(rule.sheet, rule.sourceEndRow);
+            const lastCopyEnd = existingCopies > 0
+                ? getLastAnnualTableCopyEndRow(
+                    rule.sheet,
+                    rule.id,
+                    Number.isInteger(rule.legacyCopyRowCount)
+                )
+                : null;
+            if (rule.id === addCopyRuleId && existingCopies > 0 && lastCopyEnd === null) {
+                throw new Error('Unable to locate the last matching table on worksheet "' + rule.sheet + '".');
+            }
+            const anchorRow = rule.insertAfterSource
+                ? (lastCopyEnd === null ? sourceEnd + 1 : lastCopyEnd + 1)
+                : findLastRowWithText(sheet, rule.insertBeforeText);
+            const insertAt = rule.insertAfterSource
+                ? anchorRow
+                : anchorRow - rule.insertBeforeAnchorOffset;
+            if (anchorRow < 0 || insertAt < range.s.r || insertAt > range.e.r + 1 ||
+                sourceStart < range.s.r || sourceEnd > range.e.r || sourceStart > sourceEnd ||
+                sourceEnd >= insertAt) {
+                throw new Error('Unable to locate the annual table area for worksheet "' + rule.sheet + '".');
+            }
+            const sourceBlockMerges = (sheet['!merges'] || []).filter((merge) =>
+                merge.s.r <= sourceEnd && merge.e.r >= sourceStart);
+            if (sourceBlockMerges.some((merge) => merge.s.r < sourceStart || merge.e.r > sourceEnd)) {
+                throw new Error('The annual table copy area splits a merged cell on worksheet "' + rule.sheet + '".');
+            }
+            const verticalMerges = sourceBlockMerges
+                .filter((merge) => merge.s.r < merge.e.r)
+                .map((merge) => ({
+                    startRow: merge.s.r - sourceStart,
+                    endRow: merge.e.r - sourceStart,
+                    startColumn: merge.s.c,
+                    endColumn: merge.e.c
+                }));
+            const sourceRows = [];
+            for (let templateRow = rule.sourceStartRow; templateRow <= rule.sourceEndRow; templateRow++) {
+                const sourceRow = getRowAfterLayout(rule.sheet, templateRow);
+                const cells = [];
+                Object.keys(sheet).forEach((address) => {
+                    if (!/^[A-Z]{1,3}[1-9][0-9]{0,5}$/.test(address)) return;
+                    const coordinate = XLSX.utils.decode_cell(address);
+                    const cell = sheet[address];
+                    if (coordinate.r !== sourceRow || !cell || cell.f ||
+                        typeof cell.v !== 'string' || getCellValue(cell).trim() === '') return;
+                    if (Array.isArray(rule.headerRows) && !rule.headerRows.includes(templateRow)) return;
+                    cells.push([coordinate.c, getCellValue(cell)]);
+                });
+                const rowHeight = layout.rowHeights[String(sourceRow)];
+                sourceRows.push({
+                    rowIndex: sourceRow,
+                    rowHeight: Number.isFinite(rowHeight) ? rowHeight : null,
+                    cells
+                });
+            }
+            return {
+                ruleId: rule.id,
+                sheetName: rule.sheet,
+                insertAt,
+                sourceRows,
+                verticalMerges,
+                copyCount,
+                gapRows: rule.gapRows
+            };
+        }).filter(Boolean);
+    }
+
+    function applyAnnualTableCopies(copies) {
+        copies.slice().sort((left, right) => left.sheetName.localeCompare(right.sheetName) ||
+            right.insertAt - left.insertAt).forEach((copy) => {
+            const layout = getSheetLayout(copy.sheetName);
+            let insertAt = copy.insertAt;
+            for (let copyIndex = 0; copyIndex < copy.copyCount; copyIndex++) {
+                for (let gapIndex = 0; gapIndex < copy.gapRows; gapIndex++) {
+                    insertSheetSpacerRow(copy.sheetName, insertAt, true);
+                    insertAt++;
+                }
+                const copyStart = insertAt;
+                copy.sourceRows.forEach((sourceRow, rowOffset) => {
+                    insertSheetRow(copy.sheetName, insertAt, true, sourceRow.rowIndex);
+                    const operation = layout.rowOperations[layout.rowOperations.length - 1];
+                    operation.source = annualTableCopyMarker;
+                    operation.copyStart = rowOffset === 0;
+                    operation.copyRuleId = copy.ruleId;
+                    if (rowOffset === 0) operation.copyRowCount = copy.sourceRows.length;
+                    if (sourceRow.rowHeight !== null) {
+                        layout.rowHeights[String(insertAt)] = sourceRow.rowHeight;
+                    }
+                    sourceRow.cells.forEach(([column, value]) => {
+                        addOverride(
+                            copy.sheetName,
+                            XLSX.utils.encode_cell({ r: insertAt, c: column }),
+                            value
+                        );
+                    });
+                    insertAt++;
+                });
+                if (copy.verticalMerges.length > 0) {
+                    const lastOperation = layout.rowOperations[layout.rowOperations.length - 1];
+                    lastOperation.copyMergeStart = copyStart;
+                    lastOperation.copyMerges = copy.verticalMerges;
+                    addAnnualTableCopyMerges(copy.sheetName, copyStart, copy.verticalMerges);
+                }
+            }
+        });
+    }
+
     async function openWorkbook(formKey) {
         clearAlert(editorAlert);
         clearAlert(pageAlert);
@@ -3104,17 +3532,46 @@
         editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
         sheetContainer.innerHTML = '                <p class="p-8 text-sm text-slate-500">Loading workbook...</p>';
         try {
-            const response = await fetch(config.basePath + 'docu/annual/' + encodeURIComponent(config.templates[formKey].file));
+            const response = await fetch(
+                config.basePath + 'docu/annual/' + encodeURIComponent(config.templates[formKey].file) + '?v=annual-table-copies-9'
+            );
             if (!response.ok) throw new Error('Unable to load the annual workbook template.');
             state.sourceBuffer = await response.arrayBuffer();
             state.workbook = XLSX.read(state.sourceBuffer, { type: 'array', cellStyles: true });
             state.formKey = formKey;
-            const requestedSheets = config.templates[formKey].sheets;
+            const template = config.templates[formKey];
+            const requestedSheets = template.sheets;
             if (!Array.isArray(requestedSheets) || requestedSheets.length === 0 ||
                 requestedSheets.some((sheetName) => !state.workbook.Sheets[sheetName])) {
                 throw new Error('The selected workbook is missing one or more required sheets.');
             }
+            const requestedPages = Array.isArray(template.pages)
+                ? template.pages
+                : requestedSheets.map((sheetName) => ({ sheet: sheetName, label: sheetName }));
+            const invalidPage = requestedPages.some((page) => {
+                if (!page || typeof page.sheet !== 'string' || !requestedSheets.includes(page.sheet) ||
+                    !state.workbook.Sheets[page.sheet] ||
+                    (page.startRow === undefined) !== (page.endRow === undefined)) {
+                    return true;
+                }
+                if (page.startRow === undefined) return false;
+                if (!Number.isInteger(page.startRow) || !Number.isInteger(page.endRow) ||
+                    page.startRow < 1 || page.endRow < page.startRow) {
+                    return true;
+                }
+                const pageRange = XLSX.utils.decode_range(state.workbook.Sheets[page.sheet]['!ref'] || 'A1:A1');
+                return page.startRow - 1 < pageRange.s.r ||
+                    page.endRow - 1 > pageRange.e.r + getAnnualTableCopyRowCount(template, page.sheet);
+            });
+            if (!Array.isArray(requestedPages) || requestedPages.length === 0 || invalidPage) {
+                throw new Error('The selected workbook has an invalid page configuration.');
+            }
             state.visibleSheets = requestedSheets.slice();
+            state.visiblePages = requestedPages.map((page) => Object.assign({}, page, {
+                templateStartRow: page.startRow,
+                templateEndRow: page.endRow
+            }));
+            state.currentPageIndex = 0;
             state.edits = {};
             state.formulaCacheClears = new Set();
             state.unfilledStyleIds = {};
@@ -3122,7 +3579,6 @@
             state.imagesBySheet = {};
             state.originalValues = {};
             state.layoutChanges = {};
-            state.trimmedRows = {};
             state.selectedCell = null;
             const sourceZip = await JSZip.loadAsync(state.sourceBuffer);
             const workbookXml = await sourceZip.file('xl/workbook.xml').async('string');
@@ -3145,9 +3601,6 @@
                 }
             });
             sanitizeWorkbook();
-            state.visibleSheets.forEach((sheetName) => {
-                trimDuplicateSections(sheetName, state.workbook.Sheets[sheetName]);
-            });
             const savedForm = config.savedForms[formKey] || {};
             const savedCells = savedForm.cells && typeof savedForm.cells === 'object'
                 ? savedForm.cells
@@ -3171,9 +3624,20 @@
                 const cell = sheet[parts.address];
                 if (!cell || !cell.f) addOverride(parts.sheetName, parts.address, savedCells[key]);
             });
-            state.currentSheet = state.visibleSheets[0];
+            clearAnnualTableBodies(formKey);
+            const tableCopies = getAnnualTableCopies(formKey);
+            applyAnnualTableCopies(tableCopies);
+            Array.from(new Set((Array.isArray(template.tableCopies) ? template.tableCopies : [])
+                .map((rule) => rule && rule.sheet).filter(Boolean))).forEach((sheetName) => {
+                syncAnnualTablePageRanges(sheetName);
+            });
+            state.currentSheet = state.visiblePages[0].sheet;
             const range = XLSX.utils.decode_range(state.workbook.Sheets[state.currentSheet]['!ref'] || 'A1:A1');
-            state.selectedCell = { r: range.s.r, c: range.s.c };
+            const firstPage = state.visiblePages[0];
+            state.selectedCell = {
+                r: Number.isInteger(firstPage.startRow) ? firstPage.startRow - 1 : range.s.r,
+                c: range.s.c
+            };
             renderTabs();
             renderSheet();
         } catch (error) {
@@ -3333,6 +3797,40 @@
         saveButton.addEventListener('click', () => saveCurrentForm(true).catch(() => {}));
     }
     if (exportButton && !config.readOnly) exportButton.addEventListener('click', exportWorkbook);
+    if (addTableButton && !config.readOnly) {
+        addTableButton.addEventListener('click', () => {
+            const page = state.visiblePages[state.currentPageIndex];
+            if (!state.workbook || !canAddAnnualTable(state.formKey, page)) return;
+            clearAlert(editorAlert);
+            collectCurrentCells();
+            try {
+                const template = config.templates[state.formKey];
+                const rule = template.tableCopies.find((item) => item &&
+                    item.sheet === page.sheet &&
+                    (!item.pageLabel || item.pageLabel === page.label));
+                if (!rule) throw new Error('Unable to find the table configuration for this page.');
+                const copy = getAnnualTableCopies(state.formKey, rule.id)
+                    .find((item) => item.ruleId === rule.id);
+                if (!copy) throw new Error('Unable to prepare another matching table.');
+                const newTableStart = copy.insertAt + copy.gapRows;
+                applyAnnualTableCopies([copy]);
+                syncAnnualTablePageRanges(page.sheet);
+                state.currentSheet = page.sheet;
+                const range = XLSX.utils.decode_range(
+                    state.workbook.Sheets[page.sheet]['!ref'] || 'A1:A1'
+                );
+                state.selectedCell = { r: newTableStart, c: range.s.c };
+                renderTabs();
+                renderSheet();
+                const selectedAddress = XLSX.utils.encode_cell(state.selectedCell);
+                const selected = sheetContainer.querySelector('[data-cell="' + selectedAddress + '"]');
+                if (selected) selected.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                showAlert(editorAlert, 'Another matching table has been added. Save Draft to keep this change.');
+            } catch (error) {
+                showAlert(editorAlert, error.message || 'Unable to add another matching table.', true);
+            }
+        });
+    }
     if (addRowAboveButton) {
         addRowAboveButton.addEventListener('click', () => {
             if (!state.workbook || !state.selectedCell) return;
@@ -3443,7 +3941,8 @@
         state.edits = {};
         state.originalValues = {};
         state.layoutChanges = {};
-        state.trimmedRows = {};
+        state.visiblePages = [];
+        state.currentPageIndex = 0;
         state.selectedCell = null;
     });
 })();
