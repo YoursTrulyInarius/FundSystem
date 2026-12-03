@@ -20,7 +20,7 @@ The project uses **Semantic Versioning** (`MAJOR.MINOR.PATCH`): major versions i
 
 | Version | Date | Release summary |
 | --- | --- | --- |
-| Unreleased | — | Annual submissions and LYDO review, more flexible MAR submissions, and project registry improvements. |
+| Unreleased | — | Annual submissions and LYDO review, MAR completeness exports, more flexible MAR approvals, and project registry improvements. |
 | `2.4.0` | 2026-11-29 | Enhanced project management and public project details, reporting and review workflows, and SK Council profile management. |
 | `2.3.0` | 2026-11-23 | Expanded MAR and certification workflows, public certificate transparency, feedback controls, and a shared municipal design system. |
 | `2.2.2` | 2026-11-19 | Database-driven barangay directory, per-barangay SK Council registration, responsive fixes, and dashboard filters. |
@@ -30,7 +30,8 @@ The project uses **Semantic Versioning** (`MAJOR.MINOR.PATCH`): major versions i
 - **Annual submissions:** Let SK Councils create year-based folders and upload the requested annual files and photos. Photo attachments are limited to five per document and open in a preview modal.
 - **Annual planning workbooks:** Keep all four ABYIP and CBYDP continuation pages, plus both SK Plan pages, available in the editor. Each ABYIP and CBYDP page starts with seven matching tables: page titles and column headers remain, body cells are blank for entry, and four blank rows separate tables. Councils can add another table, insert rows or columns, and resize cells in the editor. The Annual SK Budget retains its three stacked table-and-sign-off forms and its borders and text formatting.
 - **LYDO annual review:** Show every barangay's uploaded annual attachment, mark uploads as present or missing, record remarks, and set document and overall statuses to Complied, With Correction, or Lacking. List the ten latest uploads with their barangay, document type, filename, and upload time; show each LYDO document status on the Council upload page. A sidebar badge flags barangays with annual uploads awaiting review. The tracker defaults to the current year.
-- **MAR submissions:** Allow submission without registered projects or uploaded attachments.
+- **MAR submissions and approvals:** Allow submission without registered projects or uploaded attachments. LYDO and SK Federation can approve a submitted MAR even when supporting attachments are incomplete.
+- **MAR completeness export:** Give LYDO a barangay-level CSV for a selected reporting year, with complete/incomplete counts and submitted or missing months. Completeness means all 12 monthly MARs are present; report filters and exports use the reporting year.
 - **Project registry:** Capture start date, finish date, and contractor during registration, and allow supporting documents in Project Details.
 - **Public project documents:** Replace milestones in funded-project details with approved transaction documents, LYDO and SK Federation certificates, and applicable annual attachments. Show and serve these resources only after LYDO approval.
 - **Council interface:** Hide the barangay name from the Council's own annual upload view and keep Annual navigation styling consistent.
@@ -73,12 +74,12 @@ The project uses **Semantic Versioning** (`MAJOR.MINOR.PATCH`): major versions i
 - **Annual Document Uploads and Review** – Allows SK Councils to create year-based folders and submit annual documents and photos. LYDO can review each barangay's uploaded files, add remarks, and set document and overall compliance statuses; a sidebar notification highlights uploads awaiting review. SK Federation can view annual submission files and tracker statuses but cannot edit records or upload documents.
 - **Milestone and Progress Tracking** – Allows SK Barangay Councils to record and monitor the progress of projects from planning to completion.
 - **Financial Transaction Management** – Allows SK Barangay Councils to record financial transactions and upload supporting documents related to SK-funded projects. Transaction history can be filtered by status or barangay, with data scoped to the user's role and barangay.
-- **Monthly Accomplishment Report (MAR) Submission** – Allows SK Barangay Councils to complete and submit the structured Annex 4 report to LYDO by the 10th day of the succeeding month, unless otherwise prescribed by law or municipal policy. Supporting attachments and registered projects are optional.
-- **Compliance and Completeness Review** – Allows LYDO personnel to review submitted reports and supporting documents, issue a review outcome, and add per-row remarks when corrections are needed.
+- **Monthly Accomplishment Report (MAR) Submission** – Allows SK Barangay Councils to complete and submit the structured Annex 4 report to LYDO by the 10th day of the succeeding month, unless otherwise prescribed by law or municipal policy. Supporting attachments and registered projects are optional, and missing attachments do not prevent approval.
+- **Compliance and Completeness Review** – Allows LYDO personnel to review submitted reports and available supporting documents, issue a review outcome, and add per-row remarks when corrections are needed. LYDO may approve reports even when attachments are incomplete or missing.
 - **Deficiency Notification** – Allows LYDO personnel to return incomplete or non-compliant submissions with a required reason so SK Barangay Councils can correct and resubmit them.
 - **SK Federation Approval** – Allows the SK Federation to approve or reject only submissions already reviewed by LYDO; rejection requires a reason, and submitted transaction/report details remain read-only.
 - **Digital Certificate Generation** – Generates portrait A4 LYDO Annex 2 review and SK Federation Annex 3 recording certificates for eligible transactions.
-- **Report Consolidation** – Allows the SK Federation to consolidate barangay reports into a municipal-wide compliance report.
+- **Report Consolidation** – Allows the SK Federation to consolidate barangay reports into a municipal-wide compliance report. LYDO can export a separate barangay MAR completeness summary for a selected reporting year, including complete/incomplete counts and each month's submission status.
 - **Quarterly Compliance Monitoring Report Generation** – Allows the SK Federation to generate Quarterly Compliance Monitoring Reports using the consolidated records stored in the system.
 - **Public Transparency Portal** – Allows community members and youth beneficiaries to view the status of SK-funded projects, recorded fund utilization, and eligible LYDO/SK Federation certificates through a public online portal.
 - **Barangay Public Profiles** – Displays registered barangays’ uploaded cover photos, profile information, community benefits, projects, and transactions.
